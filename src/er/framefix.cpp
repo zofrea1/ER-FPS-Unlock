@@ -9,6 +9,7 @@
 #include "framebeat.h"
 #include "framefix_look.h"
 #include "fpsu_buildcfg.h"
+#include "framefix_move.h"
 #include "log.h"
 
 #include <windows.h>
@@ -493,6 +494,7 @@ void set_on(bool yes) { g_wanted = yes; }
 
 void tick(float step, float waits) {
     g_part.store(g_pace.tick(step, waits), std::memory_order_relaxed);
+    move::tick(g_part.load(std::memory_order_relaxed), g_pace.step());
     g_faster.store(g_pace.rate() == Pace::Rate::Faster, std::memory_order_relaxed);
     g_step.store(g_pace.step(), std::memory_order_relaxed);
     g_clock.store(g_pace.clock(), std::memory_order_relaxed);
@@ -506,6 +508,7 @@ void early() {
     put_in(kStick, addr::mid_hook(addr::kStickHeld, &on_stick_held));
     put_in(kSteer, addr::mid_hook(addr::kSteerWait, &on_steer_wait) && addr::kSteerMean.rva && addr::mid_hook(addr::kSteerPlace, &on_steer_place));
     put_in(kLimp, addr::mid_hook(addr::kLimpStep, &on_limp_step));
+    move::early();
     g_memory_timer = reinterpret_cast<decltype(g_memory_timer)>(
         addr::detour(addr::kAiMemoryTimer, reinterpret_cast<void*>(&hk_memory_timer)));
     g_memory_in = g_memory_timer != nullptr;
@@ -550,6 +553,7 @@ void report() {
     } else {
         LOG_ERROR("[fps] The memory of the enemies' scripts can run full at a high frame rate, NOT mended: %s", g_memory_why.c_str());
     }
+    move::report();
     if (g_race_in) {
         LOG_INFO("[fps] Ready: The Warhawks' barrel leaves the claws before the scripts take it away");
     } else {
@@ -585,11 +589,13 @@ bool command(const char* line, char* reply, unsigned size) {
             if (words == 2 && f.in && (std::strcmp(key, f.name) == 0 || std::strcmp(key, "all") == 0)) f.on = std::atoi(value) != 0;
         }
         if (words == 2) look::turn(key, std::atoi(value) != 0);
+        if (words == 2) move::turn(key, std::atoi(value) != 0);
         std::string s = "framefix:";
         for (const Fix& f : g_fix) s += std::string(" ") + f.name + (f.in ? f.on ? "=on" : "=off" : "=NOT-IN");
         char one[64];
         std::snprintf(one, sizeof(one), "; a frame is %.2f of the game's", g_part.load());
         s += one + told_and_forgotten() + ";" + look::told_and_forgotten();
+        s += ";" + move::told_and_forgotten();
         LOG_INFO("[fps] %s", s.c_str());
         std::snprintf(reply, size, "%s", s.c_str());
         return true;

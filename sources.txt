@@ -5,6 +5,7 @@ src\er\dllmain.cpp
 src\er\settings.cpp
 src\er\addr.cpp
 src\er\framerate.cpp
+src\er\framefix_move.cpp
 src\er\framefix.cpp
 src\er\framefix_look.cpp
 src\er\hdr.cpp

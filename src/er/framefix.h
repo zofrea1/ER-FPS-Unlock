@@ -29,6 +29,7 @@
 //   steer  An enemy that stands aside for another one waits by 1/30 s a frame (twice as long at 30), and its way is the mean
 //          of its last ten frames (1/6 s at 60, 1/3 s at 30).
 //   limp   A body goes limp in 30 frames: half a second at 60, a second at 30.
+// More of the kind, by the frame above or below 60: how characters move, the camera and the fights in framefix_move.h.
 // And one that ends the game: the memory of the enemies' scripts (CS::CSAiLua) is cleaned every half second, and Lua never
 // cleans by itself there. At some 9 MB it finds no more room, nobody catches its error, and it calls exit(1). Commonly there
 // is 1 to 1.5 MB in it. But the script of the opponents that fight like a player (goal 29999, 255 rows of NpcThinkParam)
