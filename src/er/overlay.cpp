@@ -13,6 +13,7 @@
 #include "extension.h"
 #include "fpsu_buildcfg.h"
 #include "framerate.h"
+#include "hdr.h"
 #include "log.h"
 #include "overlay12.h"
 #include "remote.h"
@@ -29,14 +30,6 @@
 
 namespace {
 
-// The game's swap chain object (made by 0x1EA01B0), as far as it is read here.
-struct GameSwapChain {
-    IDXGISwapChain* dxgi;
-    uint8_t unread[0x20];
-    uint8_t hdr_set;     // +28h: the display was told to take HDR
-    uint8_t hdr_failed;  // +29h: ... and refused
-};
-static_assert(offsetof(GameSwapChain, hdr_set) == 0x28 && offsetof(GameSwapChain, hdr_failed) == 0x29, "swap chain object");
 // The game's direct queue object at addr::kDirectQueue.
 struct GameQueue {
     void* allocator;
@@ -108,7 +101,7 @@ void on_present(GameSwapChain* game) {
     const DsrExtension* const ext = dsr_extension();
     DXGI_SWAP_CHAIN_DESC d{};
     if (FAILED(sc->GetDesc(&d))) return;
-    const bool hdr = game->hdr_set && !game->hdr_failed && d.BufferDesc.Format == DXGI_FORMAT_R10G10B10A2_UNORM;
+    const bool hdr = hdr::shown(game) && d.BufferDesc.Format == DXGI_FORMAT_R10G10B10A2_UNORM;
     if (sc != g_seen) {
         g_seen = sc;
         LOG_INFO("[overlay] the game's swap chain: %ux%u, format %d, %u buffers, HDR %s; presented on thread %lu", d.BufferDesc.Width,
@@ -150,8 +143,25 @@ DWORD guarded(GameSwapChain* game) {
     }
 }
 
+// The same for HDR in a window, which goes on without the overlay.
+DWORD guarded_hdr(GameSwapChain* game) {
+    __try {
+        hdr::frame(game);
+        return 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return GetExceptionCode();
+    }
+}
+
 uint64_t hk_present(GameSwapChain* game, void* queue, uint32_t interval, uint64_t a4, uint64_t a5, uint64_t fence_value,
                     uint64_t a7) {
+    if (const DWORD code = guarded_hdr(game)) {
+        hdr::stop();
+        static int told = 0;
+        if (told++ < 3) {
+            LOG_ERROR("[hdr] A fault (0x%08lX): HDR is as the game has it for the rest of this run", static_cast<unsigned long>(code));
+        }
+    }
     if (!g_off) {
         if (const DWORD code = guarded(game)) {
             g_off = true;
@@ -169,6 +179,7 @@ bool overlay_early() {
     g_tried = true;
     g_present = reinterpret_cast<PresentFn>(addr::detour(addr::kPresent, reinterpret_cast<void*>(&hk_present)));
     if (!g_present) g_why = core::last_error();
+    if (g_present) hdr::early();  // (it lives on this hook)
     return g_present != nullptr;
 }
 
