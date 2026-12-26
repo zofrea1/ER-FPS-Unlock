@@ -20,6 +20,7 @@
 #include "fpsu_buildcfg.h"
 #include "framerate.h"
 #include "gamelang_er.h"
+#include "lang.h"
 #include "log.h"
 #include "product.h"
 #include "refusal.h"
@@ -33,6 +34,8 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+
+extern const LangBlob kFrameRateLang[];  // lang_er_data.cpp: lang/<code>.txt, packed by tools/lang_er.py
 
 namespace {
 
@@ -147,6 +150,7 @@ bool remote_command(const char* line, char* reply, size_t size) {
 
 void start(HMODULE) {
     core::startlog::flush();
+    lang_register(kFrameRateLang);
     if (!g_refusal.empty()) {
         if (const HANDLE t = CreateThread(nullptr, 0, refusal_box, nullptr, 0, nullptr)) CloseHandle(t);
     }

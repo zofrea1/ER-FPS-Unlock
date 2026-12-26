@@ -1,0 +1,97 @@
+# Elden Ring FPS Unlock, pt-BR. The form of these files: tools/lang_er.py.
+
+> Frame rate
+= Taxa de quadros
+
+> 60 (the game's)
+= 60 (do jogo)
+
+> Your display's fastest
+= A máxima da sua tela
+
+> 60 Hz (the game's)
+= 60 Hz (do jogo)
+
+> 72 Hz
+= 72 Hz
+
+> 75 Hz
+= 75 Hz
+
+> 80 Hz
+= 80 Hz
+
+> 90 Hz
+= 90 Hz
+
+> 100 Hz
+= 100 Hz
+
+> 120 Hz
+= 120 Hz
+
+> 144 Hz
+= 144 Hz
+
+> 165 Hz
+= 165 Hz
+
+> 240 Hz
+= 240 Hz
+
+> 360 Hz
+= 360 Hz
+
+> On
+= Ligado
+
+> Off
+= Desligado
+
+> 100% (the game's)
+= 100% (do jogo)
+
+> Frame rate cap
+= Limite da taxa de quadros
+
+> The highest frame rate the game runs at. Keep it a little below what your PC holds in busy places, and below your display's refresh rate.
+= A maior taxa de quadros em que o jogo roda. Mantenha-a um pouco abaixo do que seu PC sustenta em locais movimentados e abaixo da taxa de atualização da sua tela.
+
+> Fullscreen refresh rate
+= Taxa de atualização em tela cheia
+
+> In fullscreen: how often your display shows a new picture. The game by itself always switches the display to 60 Hz.
+= Em tela cheia: quantas vezes por segundo a tela mostra uma nova imagem. Por si só, o jogo sempre muda a tela para 60 Hz.
+
+> Applies when the game next goes to fullscreen
+= Aplica-se na próxima vez que o jogo entrar em tela cheia
+
+> Vertical sync
+= Sincronização vertical
+
+> On: each frame waits for the display, so that no picture is torn. Off: no wait, and more frames than the display shows.
+= Ligado: cada imagem espera pela tela, para que nenhuma apareça cortada. Desligado: sem espera, e com mais imagens do que a tela mostra.
+
+> Faster loads
+= Carregamentos mais rápidos
+
+> On: loading screens end sooner. The game loads at full speed behind them, also when your PC is busy.
+= Ligado: as telas de carregamento terminam antes. Por trás delas, o jogo carrega a toda velocidade, mesmo quando o PC está ocupado.
+
+> Skip the start-up logos
+= Pular os logotipos iniciais
+
+> Straight to the title screen.
+= Direto para a tela inicial.
+
+> Field of view
+= Campo de visão
+
+> How wide the camera sees, in percent of the game's own.
+= O quanto a câmera enxerga, em porcentagem do que é do jogo.
+
+> Game speed
+= Velocidade do jogo
+
+> How fast the game runs, in percent.
+= A velocidade em que o jogo roda, em porcentagem.

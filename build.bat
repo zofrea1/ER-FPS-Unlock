@@ -23,6 +23,8 @@ set PYEXE=%LOCALAPPDATA%\Programs\Python\Python311\python.exe
 if exist "%PYEXE%" (
     "%PYEXE%" tools\er_addresses.py fresh
     if errorlevel 1 exit /b 1
+    "%PYEXE%" tools\lang_er.py check
+    if errorlevel 1 exit /b 1
 )
 set VCVARS="C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvarsall.bat"
 set DIAG=

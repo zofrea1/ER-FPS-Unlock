@@ -1,0 +1,97 @@
+# Elden Ring FPS Unlock, de. The form of these files: tools/lang_er.py.
+
+> Frame rate
+= Bildfrequenz
+
+> 60 (the game's)
+= 60 (wie im Spiel)
+
+> Your display's fastest
+= Höchste deines Bildschirms
+
+> 60 Hz (the game's)
+= 60 Hz (wie im Spiel)
+
+> 72 Hz
+= 72 Hz
+
+> 75 Hz
+= 75 Hz
+
+> 80 Hz
+= 80 Hz
+
+> 90 Hz
+= 90 Hz
+
+> 100 Hz
+= 100 Hz
+
+> 120 Hz
+= 120 Hz
+
+> 144 Hz
+= 144 Hz
+
+> 165 Hz
+= 165 Hz
+
+> 240 Hz
+= 240 Hz
+
+> 360 Hz
+= 360 Hz
+
+> On
+= Ein
+
+> Off
+= Aus
+
+> 100% (the game's)
+= 100% (wie im Spiel)
+
+> Frame rate cap
+= Bildfrequenz-Limit
+
+> The highest frame rate the game runs at. Keep it a little below what your PC holds in busy places, and below your display's refresh rate.
+= Die höchste Bildfrequenz, mit der das Spiel läuft. Wähle sie etwas niedriger, als dein PC an belebten Orten hält, und unter der Bildwiederholrate deines Bildschirms.
+
+> Fullscreen refresh rate
+= Bildwiederholrate im Vollbild
+
+> In fullscreen: how often your display shows a new picture. The game by itself always switches the display to 60 Hz.
+= Im Vollbild: wie oft dein Bildschirm ein neues Bild zeigt. Von sich aus schaltet das Spiel jeden Bildschirm auf 60 Hz.
+
+> Applies when the game next goes to fullscreen
+= Gilt, sobald das Spiel das nächste Mal ins Vollbild geht
+
+> Vertical sync
+= Vertikale Synchronisation
+
+> On: each frame waits for the display, so that no picture is torn. Off: no wait, and more frames than the display shows.
+= Ein: Jedes Bild wartet auf den Bildschirm, damit keines zerrissen wird. Aus: kein Warten, und mehr Bilder, als der Bildschirm zeigt.
+
+> Faster loads
+= Schnelleres Laden
+
+> On: loading screens end sooner. The game loads at full speed behind them, also when your PC is busy.
+= Ein: Ladebildschirme enden früher. Dahinter lädt das Spiel mit voller Geschwindigkeit, auch wenn dein PC beschäftigt ist.
+
+> Skip the start-up logos
+= Start-Logos überspringen
+
+> Straight to the title screen.
+= Direkt zum Titelbildschirm.
+
+> Field of view
+= Sichtfeld
+
+> How wide the camera sees, in percent of the game's own.
+= Wie weit die Kamera sieht, in Prozent des Werts im Spiel.
+
+> Game speed
+= Spielgeschwindigkeit
+
+> How fast the game runs, in percent.
+= Wie schnell das Spiel läuft, in Prozent.
