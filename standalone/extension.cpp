@@ -88,7 +88,10 @@ void owned() {
     core::secondcopy::passed();
     core::testawards::steam("right after the game's SteamAPI_Init, before the game goes on");
     if (!g_cutoff_complete) return;
-    core::exitdlc::install();
+    core::exitdlc::install([](bool here) {
+        const HMODULE steam = here ? GetModuleHandleW(L"steam_api64.dll") : nullptr;
+        if (const auto down = steam ? reinterpret_cast<void (*)()>(GetProcAddress(steam, "SteamAPI_Shutdown")) : nullptr) down();
+    });
     if (g_early) g_early();
     install_tick();
     g_on = true;
