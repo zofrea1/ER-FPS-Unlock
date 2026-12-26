@@ -8,6 +8,7 @@
 #include "core/hook.h"
 #include "core/once.h"
 #include "framefix.h"
+#include "lang.h"  // TR, in PRODUCT_SPEED_HINT_W
 #include "loadspeed.h"
 #include "fpsu_buildcfg.h"
 #include "inivalue_base.h"

@@ -31,7 +31,7 @@
 #define PRODUCT_LAUNCH_BLOCK_W L"Local\\ERFPSUnlock-%lu"
 #define PRODUCT_REFUSED "refused-by-er-fps-unlock"  // the server name the game's login gets (core/cutoff.cpp)
 
-#define PRODUCT_SPEED_HINT_W L"How fast the game runs, in percent."
+#define PRODUCT_SPEED_HINT_W TR(L"How fast the game runs, in percent.")
 
 // INI keys whose values are text a player makes up: taken as they stand (settings.h).
 constexpr const char* kProductTextKeys[] = {"testfolder", nullptr};
