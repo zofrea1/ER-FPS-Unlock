@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 zofrea1. Elden Ring FPS Unlock; see LICENSE and NOTICE.md.
+#pragma once
+
+// Elden Ring: what the game counts in frames instead of seconds in how characters move, in the camera behind the player and in
+// fights (the rest: framefix.h, framefix_look.h). Each is as the game has it at 60 frames a second, and its own code runs while
+// the game does run at 60, or near it (framebeat.h).
+//
+//   slide   Where a slope ends, what is left of the slide is multiplied by 0.65 a frame until it is under 0.1 m/s: from 5 m/s
+//           0.15 s and 0.15 m at 60 frames a second, a quarter of that at 240.
+//   hips    A body stands lower or higher for its feet on stairs and slopes. The way there goes by the time, but by no less
+//           than 1/60 s a frame: 90% of it take 0.75 s at 60, 0.19 s at 240. Its way back is a little too quick as well. Below
+//           60 the game counts right down to 15.
+//   camera  It follows the player by a tenth of the way a frame, up and down by 3%, its distance by 40%; and the angle,
+//           the height and the distance that an area or a fight asks for come in by 5% a frame. All of it twice as fast at 120.
+//   lock    The same for the lock-on's three ranges in an area with ranges of its own, by a tenth.
+//   rehit   An attack that stays (breath, poison, a burning floor) leaves its target alone for a time and hits again on the
+//           frame after that. Where the time is no whole number of 1/60 s the hits came sooner: every 0.07 s is every 5th
+//           frame at 60, 12 hits a second, and 14 at 240.
+//   zoom    The telescope and the aim zoom by a step a frame for as long as the button is held: all the way in 0.33 s at 60, in
+//           0.08 s at 240. A single notch of the wheel is a whole step at any rate.
+
+#include <algorithm>
+#include <cmath>
+#include <string>
+
+namespace framefix::move {
+
+void early();
+// The game's frame, on its main thread. part: how much of one of the game's own frames it is, 0: the game counts right by
+// itself (Pace); step: its time, seconds.
+void tick(float part, float step);
+void report();
+// Diagnostics, for `framefix`: turns the one of this name (or "all") off and on; its state and what it did since the last time.
+void turn(const char* name, bool on);
+std::string told_and_forgotten();
+
+// ---------------------------------------------------------------- the numbers, without the game (for the offline test)
+// What the game multiplies by a frame, and the share of the way that it goes a frame, for so much of one of its frames.
+inline float kept(float factor, float part) { return factor > 0.0f && factor < 1.0f ? std::pow(factor, part) : factor; }
+inline float share_of(float share, float part) { return share > 0.0f && share < 1.0f ? 1.0f - std::pow(1.0f - share, part) : share; }
+
+// A time that ends on a frame, as long as the game's own frames make it. (A little less: the sums of frames are not exact.)
+inline float whole_frames(float seconds) {
+    return seconds > 0.0f ? (std::max)(std::ceil(seconds * 60.0f - 0.01f), 1.0f) / 60.0f - 0.001f : seconds;
+}
+
+// A step a frame while a button is held: the first at once, the others by the time. The wheel is held for one frame a notch.
+class Held {
+public:
+    float steps(bool now, float part) {
+        const float give = !now ? 0.0f : held_ && part > 0.0f ? part : 1.0f;
+        held_ = now;
+        return give;
+    }
+
+private:
+    bool held_ = false;
+};
+
+}  // namespace framefix::move
