@@ -12,6 +12,10 @@
 // left, and the DLC object, its heap and the file devices are still whole. (The teardown of the singletons, 0xDEDDE0, is too
 // late: the DLC object is destroyed by this very step.) Seen on 2026-12-24: twice those 8 bytes were 200000000, as in one of
 // the crashes, and the game ended with code 0. An archive with a file still open stays, and then it is as it was before.
+//
+// A second one (0xC0000005 at 0x19F3A97, seen on 2026-12-26 on a busy PC: 3 of 12 ends): a map texture that was still being
+// loaded is let go with the file loader, after the graphics were taken down, and its release asks the graphics object
+// without looking whether there is one. There is nothing left to give it back to, so it is left as it is: the process ends.
 namespace core::exitdlc {
 
 // After dearxan, before the game's main loop. `at_end`: called as the game ends (its last step, everything saved).
