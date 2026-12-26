@@ -1,0 +1,165 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 zofrea1. Elden Ring FPS Unlock; see LICENSE and NOTICE.md.
+#pragma once
+
+// Elden Ring: what the game counts in frames, counted at any rate as it does at 60 (framefix.cpp). Without the game, so that
+// the offline test (tests/er_frames_test.h) runs this very code.
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <iterator>
+#include <unordered_map>
+
+namespace framefix {
+
+constexpr float kGameFrame = 1.0f / 60.0f;  // the frame the game's numbers are meant for
+
+// How much of one of the game's own frames is this one? The step that the game takes (its flipper, E85F20) is the mean of
+// its last 16 frames, and never more than 1/20 s: one long frame shows in it for 16.
+class Pace {
+public:
+    enum class Rate : uint8_t { Games, Faster, Slower };
+
+    // step: the time the game takes for this frame; waits: the frame time it waits for (from MaxFPS).
+    // 0: the game's own counting is right. So it is from 55 to 65 frames a second, where it is off by a tenth at most: a PC
+    // that wavers round 60 is left alone. What the PC really does decides, not the cap; but under a cap of 60 or less no
+    // frame is taken for a short one.
+    float tick(float step, float waits) {
+        if (!(step > 0.0f) || step > 0.25f) step = kGameFrame;
+        clock_ += step;
+        step_ = step;
+        const bool can_be_short = waits < kGameFrame - 0.0001f;
+        Rate now = rate_;
+        if (rate_ == Rate::Games) {
+            now = step > 1.0f / 54.5f ? Rate::Slower : can_be_short && step < 1.0f / 65.5f ? Rate::Faster : Rate::Games;
+        } else if (rate_ == Rate::Slower) {
+            if (step < 1.0f / 58.0f) now = Rate::Games;
+        } else if (!can_be_short) {
+            rate_ = now = Rate::Games;
+        } else if (step > 1.0f / 62.0f) {
+            now = Rate::Games;
+        }
+        frames_ = now == rate_ ? 0 : now == next_ ? frames_ + 1 : 1;
+        next_ = now;
+        if (frames_ >= kSettled) {
+            rate_ = now;
+            frames_ = 0;
+        }
+        return rate_ == Rate::Games ? 0.0f : (std::min)(step, 0.05f) / kGameFrame;
+    }
+    Rate rate() const { return rate_; }
+    double clock() const { return clock_; }  // the frames' time so far, seconds
+    float step() const { return step_; }
+
+private:
+    static constexpr int kSettled = 40;  // so many frames in a row: more than two long ones can show in
+    Rate rate_ = Rate::Games, next_ = Rate::Games;
+    int frames_ = 0;
+    float step_ = kGameFrame;
+    double clock_ = 0;
+};
+
+// What the game does once a frame for each of many (an enemy, an attacker): how many times it would have done it at 60 since
+// the last time it was asked. The first time at once. At most three: a frame counts as 1/20 s.
+class Turns {
+public:
+    int count(uintptr_t who, double now) {
+        if (turns_.size() > 1024) {
+            for (auto t = turns_.begin(); t != turns_.end();) t = now - t->second.seen > 1.0 ? turns_.erase(t) : std::next(t);
+        }
+        Turn& t = turns_[who];
+        if (now - t.seen > 0.1 || t.seen > now) t.next = now;  // (new, or it has not been asked for a while)
+        t.seen = now;
+        int times = 0;
+        for (; times < 3 && now >= t.next - 0.001; ++times) t.next += kGameFrame;
+        if (now >= t.next - 0.001) t.next = now + kGameFrame;  // (more than three: those are not made up for)
+        return times;
+    }
+    bool due(uintptr_t who, double now) { return count(who, now) > 0; }
+
+private:
+    struct Turn {
+        double next = 0, seen = -1;
+    };
+    std::unordered_map<uintptr_t, Turn> turns_;
+};
+
+// An enemy's last ways: a ring of 30 places, `next` the one that the game fills next. This frame's way goes in so many times
+// before the game puts it in itself.
+inline void put_ways(float (*places)[4], int* next, const float (&way)[4], int times) {
+    for (; times > 0; --times) {
+        std::copy(way, way + 4, places[*next]);
+        *next = (*next + 1) % 30;
+    }
+}
+
+// A script's wait for so many frames, in seconds instead? From half a second on it is a time: an animation, a light or a fade
+// goes on meanwhile. The shorter ones (5 and 10 frames) leave the game its frames for a warp, or for a script that begins
+// anew: never fewer of them than it asks for, so they are seconds only where the game is faster than its numbers.
+constexpr int kFirstTimed = 30, kFirstLongWait = 5;  // (below 5: "the next frame" and its like)
+inline bool waits_in_seconds(int frames, bool faster) { return frames >= (faster ? kFirstLongWait : kFirstTimed); }
+
+struct Stick {
+    float x = 0, y = 0, z = 0, w = 0;
+    bool rests() const { return x * x + y * y + z * z <= 0; }
+    bool operator==(const Stick& o) const { return x == o.x && y == o.y && z == o.z && w == o.w; }
+};
+inline float cosine(const Stick& a, const Stick& b) {  // of the angle between two that are not at rest
+    const float ways = std::sqrt((a.x * a.x + a.y * a.y + a.z * a.z) * (b.x * b.x + b.y * b.y + b.z * b.z));
+    return (std::min)((std::max)((a.x * b.x + a.y * b.y + a.z * b.z) / ways, -1.0f), 1.0f);
+}
+// More than 45 degrees apart: the game lets the character go nowhere for a frame.
+inline bool too_quick(const Stick& a, const Stick& b) { return !a.rests() && !b.rests() && cosine(a, b) < 0.70710678f; }
+
+// Where the pad's stick was one of the game's frames ago. In a frame longer than that nothing is known of the time between: it
+// has turned evenly, and if a sixtieth's share of that is no quick turn, then there was none.
+class StickPast {
+public:
+    // games: the stick as the game has kept it from its last frame. Gives what the one of now is held against.
+    // Not where the stick was at rest then: at rest on the frame before is enough for the game to wait a frame, and a longer
+    // wait would only be felt as a slower answer.
+    Stick before(uintptr_t who, const Stick& games, const Stick& now, double clock, float step, bool mend) {
+        // (Locked on, another function keeps the stick: then what we know ends there.)
+        if (who != who_ || !count_ || !(held_[(count_ - 1) % kHeld] == games)) {
+            who_ = who;
+            count_ = 0;
+            keep(games, clock - step);
+        }
+        Stick then = games;
+        if (mend && step > kGameFrame + 0.0002f) {
+            if (too_quick(games, now) && std::acos(cosine(games, now)) * kGameFrame / step <= 0.78539816f) then = now;
+        } else if (mend && !games.rests()) {
+            // (Between two of what we know: at 144 the nearest one alone is 14 ms old, and a turn in 60 ms got away.)
+            const double at = clock - kGameFrame;
+            double newer = clock - step;
+            for (unsigned back = 2; back <= (std::min)(count_, kHeld) && newer > at + 0.0005; ++back) {
+                const Stick& older = held_[(count_ - back) % kHeld];
+                const double when = when_[(count_ - back) % kHeld];
+                if (older.rests()) break;
+                const float share = when < at ? static_cast<float>((newer - at) / (newer - when)) : 1.0f;
+                then = {then.x + (older.x - then.x) * share, then.y + (older.y - then.y) * share,
+                        then.z + (older.z - then.z) * share, then.w + (older.w - then.w) * share};
+                newer = when;
+            }
+            if (then.rests()) then = games;
+        }
+        keep(now, clock);
+        return then;
+    }
+
+private:
+    void keep(const Stick& s, double at) {
+        held_[count_ % kHeld] = s;
+        when_[count_ % kHeld] = at;
+        ++count_;
+    }
+    static constexpr unsigned kHeld = 64;
+    Stick held_[kHeld];
+    double when_[kHeld] = {};
+    unsigned count_ = 0;
+    uintptr_t who_ = 0;
+};
+
+}  // namespace framefix

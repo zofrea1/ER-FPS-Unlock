@@ -1,0 +1,32 @@
+# The FPS Unlock's sources, relative to this repository's root: the DLL's, for its own build (build.bat, with standalone\) and
+# for a mod that bundles it. src\er\core\hook.cpp, third_party\safetyhook\safetyhook.cpp (C++23) and third_party\zydis\Zydis.c
+# (C) are compiled apart and not listed; neither is src\er\launcher.cpp (with src\er\core\eac.cpp).
+src\er\dllmain.cpp
+src\er\settings.cpp
+src\er\addr.cpp
+src\er\framerate.cpp
+src\er\framefix.cpp
+src\er\loadspeed.cpp
+src\er\startfault.cpp
+src\er\settingsmenu.cpp
+src\er\overlay.cpp
+src\er\overlay12.cpp
+src\er\remote.cpp
+src\er\gamelang.cpp
+src\er\fpsu_none.cpp
+src\er\core\arxan.cpp
+src\er\core\bytekeep.cpp
+src\er\core\cutoff.cpp
+src\er\core\eac.cpp
+src\er\core\exitdlc.cpp
+src\er\core\hookwatch.cpp
+src\er\core\imports.cpp
+src\er\core\ownership.cpp
+src\er\core\secondcopy.cpp
+src\er\core\startlog.cpp
+src\er\core\testawards.cpp
+src\common\log.cpp
+src\common\diag.cpp
+src\common\lang.cpp
+src\common\lang_data.cpp
+src\common\settingspage.cpp

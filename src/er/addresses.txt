@@ -1,0 +1,68 @@
+# Every address in eldenring.exe that the FPS Unlock uses. One line each; order does not matter except that an `at:` rule
+# names a line above it. Do not write RVAs into the code: `addr::kFoo` (src/er/addr.h).
+#   then:         python tools/er_addresses.py gen        (writes standalone/versions/*.txt and standalone/addresses.inc)
+#   a new exe:    python tools/er_addresses.py find EXE EXE-DECRYPTED
+# A mod that bundles the FPS Unlock (Prepare to Co-op) has a table of its own beside this one, and makes one of the two.
+# The RVAs are version 2.7.2.0's. The fields: name | RVA | bytes a hook or patch expects there (0: none) | rule | meaning
+kWsConnect | 0x1E64E50 | 21 | sig: 40 55 53 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 48 FC FF FF 48 81 EC B8 04 00 00 48 C7 44 24 68 FE FF | SVFW's WinHTTP WebSocket connect (connection**, const char* url, ...): the only way to FromSoftware's server (DS3 0x1B6A1F0, the login server's Resolve)
+kCSServerInterface | 0x3D74F28 | 0 | single: CS::CSServerInterface | CSServerInterface*; dword +8 == 1: logged in to FromSoftware's server
+kIsEnableOnlineMode | 0xE59870 | 22 | sig: E8 ?? ?? ?? ?? 84 C0 74 0D 80 7B 18 00 0F ->1 | bool (): the property Menu.IsEnableOnlineMode, cached; true as shipped (DS3 0x814100)
+kIsPlayOnline | 0x25C900 | 16 | sig: 40 53 48 83 EC 20 48 8B D9 E8 ?? ?? ?? ?? 84 C0 74 08 B0 01 48 83 C4 20 5B C3 E8 | bool (options*): online mode enabled and the launch setting [options+18h] is 0 (DS3 0x5A0BB0)
+kSetOnline | 0xCAE150 | 16 | sig: 40 53 48 83 EC 20 0F B6 D9 48 8B 0D ?? ?? ?? ?? 48 85 C9 74 0C 48 | void (bool): writes the online byte of CSNetworkUserManager, CSBlockPlayerList and CSSessionManager; four callers (DS3 [FrpgNetMan]+0xA)
+kOnlineByteStart | 0xCAD09E | 7 | sig: 90 C6 43 20 01 48 8B C3 48 83 C4 30 5B C3 +1 | in the constructor of the object SetOnline writes to: mov byte [rbx+20h],1 (DS3 0x553DB7)
+kTitleLaunchStep | 0x838890 | 14 | sig: 40 53 48 83 EC 20 48 8B D9 E8 ?? ?? ?? ?? 48 8B 4B 08 48 8D 90 00 12 | the title flow's launch-setting step: asks IsPlayOnline; no: title context +18Ch = 1, SetOnline(0) (DS3 0xBDC710)
+kCSNetworkUserManager | 0x3D814A8 | 0 | single: CS::CSNetworkUserManager | CSNetworkUserManager*; its online object at +60h (the byte at +80h)
+kCSBlockPlayerList | 0x3D806F0 | 0 | single: CS::CSBlockPlayerList | CSBlockPlayerList*; its online object at +18h (the byte at +38h)
+kCSSessionManager | 0x3D81560 | 0 | single: CS::CSSessionManager | CSSessionManager*; its online object at +48h (the byte at +68h)
+kWorldChrMan | 0x3D6D018 | 0 | single: CS::WorldChrMan | WorldChrMan*; +1E508h our PlayerIns, +1CC58h the number of loaded character sets, +1CC60h the sets (18h each)
+kGameMan | 0x3D709A8 | 0 | sig: 48 8B 05 ?? ?? ?? ?? 0F B6 80 08 0E 00 00 ->3 | GameMan*; +0Ch.. the maps, +B5Ah a warp is asked for
+kSignInSetByte | 0xCAD5A0 | 10 | sig: 48 89 5C 24 08 57 48 83 EC 20 0F B6 FA 48 8B D9 84 D2 75 3D 8B 41 | void (sign-in object*, u8): writes its online byte [+20h]; with 0 it also signs the object out. SetOnline calls it for all three
+kSignInStart | 0xCAD600 | 11 | sig: 48 89 5C 24 10 55 48 8D 6C 24 A0 48 81 EC 60 01 00 00 48 8B 05 | void (sign-in object*): state [+10h] 1 or 2: nothing; online byte 0: state 9; else state 1 and the Steam sign-in of the session library (no login to FromSoftware's server)
+kCSMenuMan | 0x3D72840 | 0 | single: CS::CSMenuMan | CSMenuMan*; [+8]+5Dh: the way back to the title is asked for; [+1Ch] & FFFFFFCB: a menu is open; +80h CSPopupMenu
+kPresent | 0x1EA0D20 | 12 | sig: 40 53 56 41 54 48 81 EC 90 00 00 00 48 83 | the frame's present (swap chain object*, queue object*, interval, .., the fence's value as the 6th of 7): DXGI Present, then the queue's Signal
+kDirectQueue | 0x4808340 | 0 | sig: 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8D 0D ?? ?? ?? ?? 48 81 C4 88 ->3 | the direct queue object: +8h ID3D12CommandQueue*, +10h its fence
+kTextLanguage | 0x3B4712C | 0 | sig: 8B 0D ?? ?? ?? ?? E9 ?? ?? ?? ?? CC 48 8D 05 ?? ?? ?? ?? 83 EC 70 ->2 | dword: the text's language, 0 jpnJP 1 engUS 2 fraFR 3 spaES 4 itaIT 5 deuDE 6 korKR 7 zhoTW 8 zhoCN 9 polPL 10 rusRU 11 porBR 12 spaAR 13 thaTH 14 araAE
+kKeyboardVtable | 0x30CF790 | 0 | vt: .?AV?$KeyboardDevice@VDLMultiThreadingPolicy@DLKR@@@DLUID@@ | KeyboardDevice's vtable; slot 37 reads the keys (GetDeviceState, 100h bytes at this+7E8h)
+kKeyboardRead | 0x1F70BA0 | 0 | vt: .?AV?$KeyboardDevice@VDLMultiThreadingPolicy@DLKR@@@DLUID@@ #37 | KeyboardDevice[37]
+kMouseVtable | 0x30CFB00 | 0 | vt: .?AV?$MouseDevice@VDLMultiThreadingPolicy@DLKR@@@DLUID@@ | MouseDevice's vtable; slot 37 reads the mouse (GetDeviceState, 14h bytes at this+7E8h, movement as floats at +800h)
+kMouseRead | 0x1F71280 | 0 | vt: .?AV?$MouseDevice@VDLMultiThreadingPolicy@DLKR@@@DLUID@@ #37 | MouseDevice[37]
+kPauseMenuVtable | 0x2B02710 | 0 | vt: .?AVMainTopDialog@CS@@ | CS::MainTopDialog's vtable, the pause menu; slot 2 is its frame (window*, float seconds, u8* has the input)
+kPauseMenuFrame | 0x911370 | 0 | vt: .?AVMainTopDialog@CS@@ #2 | CS::MainTopDialog[2]
+kListCursor | 0x738290 | 10 | sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B FA 48 8B D9 33 D2 E8 | a menu list's cursor: int* (list*, int* out) (DS3 0xA3F980)
+kListCell | 0x73B210 | 10 | sig: 83 B9 DC 00 00 00 01 4C 8B CA 75 0E 44 89 | its place: int* (list*, int out[2], int cursor); the pause menu's [1]: 0 commands, 1 pouch, 2 gestures (DS3 0xA42BC0)
+kWindowInFront | 0x2671EB0 | 9 | sig: 40 53 48 83 EC 20 48 8B D9 FF 15 ?? ?? ?? ?? 48 39 43 08 | bool (window object*): is this window in front (GetForegroundWindow); asked at ten places
+kMenusAskFront | 0xE37864 | 0 | sig: 84 C0 74 4A 83 CE 02 89 74 24 20 48 8B 0D | return address of kWindowInFront: the menus' input asks (E37000), and takes nothing when the answer is no
+kFrameTarget | 0xE860AD | 7 | sig: C7 43 1C 89 88 88 3C EB 6D 89 73 18 EB C7 | in the flipper's frame function: mov dword [rbx+1Ch], 1/60 s, for the mode the game runs in
+kModeRateCheck | 0x19F0F00 | 8 | sig: 74 15 39 8B 50 01 00 00 76 0D 48 8B 83 4C | a change of the display mode: je past the window's own refresh rate, to the 60 Hz
+kModeRate | 0x19F0F1E | 7 | sig: C7 45 F3 01 00 00 00 8B 87 BC 0E 00 00 44 | the same: the 60 is written ([rbp-11h]), its denominator is next; the mode asked for is at [rbp-19h]
+kStartRateCheck | 0x19EB9E5 | 11 | sig: 74 27 42 83 BC F7 F4 03 00 00 00 76 1C 49 | the start's swap chain: je past the window's own refresh rate, to the 60 Hz
+kStartRate | 0x19EBA37 | 5 | sig: 44 89 6C C7 04 4A 8B 84 F7 D0 03 00 00 48 | the same: the 60 is written ([rbp+178h] and [rdi+rax*8]); the mode asked for is at [rbp+170h]
+kCameraFovCall | 0x3B77BD | 5 | sig: E8 ?? ?? ?? ?? 80 BB 88 04 00 00 00 44 0F | the player's camera: its call of kCameraFov
+kCameraFov | 0xD409C0 | 0 | sig: E8 ?? ?? ?? ?? 80 BB 88 04 00 00 00 44 0F ->1 | float (row*): LockCamParam's camFovY, in degrees
+kFlipper | 0x4590B78 | 0 | single: CS::CSFlipper | CS::CSFlipperImp*: the frame timer (+1Ch the frame time it waits for, +18h the sync interval, +268h the measured step, +2CCh the game's speed)
+kBulletForce | 0x39AE84 | 7 | sig: 0F 28 C2 0F C6 C0 00 0F 59 C1 0F 58 43 30 | a flying bullet's step: xmm2 (Bullet's externalForce) is spread and added to the speed; xmm10 is the frame's length, rbx the CSBulletIns
+kBulletState | 0x39F0C0 | 7 | sig: 4C 8B DC 49 89 5B 20 57 48 81 EC 90 00 00 00 48 8B 05 | void (CSBulletIns*, int state): the bullet goes on to 3 (it explodes) or 4 (it ends)
+kWaitRealFrames | 0x581640 | 6 | sig: 40 53 48 83 EC 30 48 C7 44 24 20 FE FF FF FF 8B D9 4C 8B 05 ?? ?? ?? ?? 4C 89 44 24 48 BA 08 00 00 00 8D 4A 28 E8 ?? ?? ?? ?? 48 89 44 24 50 48 85 C0 74 35 48 8D | EcTestPassFrame* (int frames): a script's wait for so many real frames (1001[06])
+kWaitRandomFrames | 0x5816C0 | 6 | sig: 40 57 48 83 EC 50 48 C7 44 24 20 FE FF FF FF 48 89 5C 24 60 0F 29 74 24 40 0F 29 7C 24 30 41 0F B6 | EcTestPassFrame* (int least, int most, bool): the same for a random number of them (1001[07])
+kWaitFrameClass | 0x2A624E8 | 0 | vt: .?AVEcTestPassFrame@CS@@ | EcTestPassFrame's vtable: +28h frames
+kWaitTimeClass | 0x2A625E0 | 0 | vt: .?AVEcTestPassTime@CS@@ | EcTestPassTime's vtable: +28h seconds
+kAssetBreak | 0x6C0C90 | 5 | sig: 48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 56 48 83 EC 40 48 8B D9 41 0F B6 | void (CSWorldGeomIns*, const float pos[3], bool, bool, bool, bool, bool, u64 by, bool): an object breaks; every way ends here (diagnostics)
+kBulletTake | 0x3A7C20 | 6 | sig: 40 53 48 83 EC 30 48 C7 44 24 20 FE FF FF FF 48 8B D9 48 8B 51 10 48 85 D2 74 0D 48 8B | CSBulletIns* (pool): a shot begins, taken from the pool; no row yet (diagnostics)
+kBulletFly | 0x3939E0 | 5 | sig: 48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 30 80 79 29 00 48 | u64 (CSBulletFlyState*, CSBulletIns*, float dt): a shot's flight, once a frame (diagnostics)
+kEffectAnswer | 0x57E080 | 6 | vt: .?AVEcTestHasSpEffectId@CS@@ #1 | void (EcTestHasSpEffectId*, const FD4Time*): an event script's wait until a character has an effect, asked once a frame: +28h 0 as it is, +29h wanted or not, +30h the effect, the answer +18h bit 0; the frame's length at time +8
+kNowLoading | 0x3D67F48 | 0 | single: CS::CSNowLoadingHelper | CSNowLoadingHelper*; its byte +EDh: 1 while a world is on the screen, 0 in a load and at the title
+kBlockNoticeRate | 0x3B41C20 | 0 | sig: 8B 05 ?? ?? ?? ?? 0F 57 C9 F3 48 0F 2A C8 4C 8B C3 ->2 | u32, 4: how many blocks a guest may report to the host as loaded in a second (packet 35, C97EA0); a block is ready with the host's answer only
+kDlcTakeOff | 0xE099F0 | 0 | sig: 48 89 74 24 10 57 48 83 EC 20 66 C7 41 44 00 00 | void CSDlcImp (this, bool): takes the DLC's archives off again; the title's press-button screen calls it with 1 (0x9B3BE0)
+kCSDlc | 0x3D8DC78 | 0 | single: CS::CSDlc | CSDlcImp*
+kGameFlowFinish | 0xDF1D10 | 6 | sig: 40 56 48 83 EC 20 48 8B F1 48 89 6C 24 38 48 81 C1 18 03 00 00 | void (CSSystemStep*), CSSystemStep::STEP_Finish_forGameFlow: the game's flow has ended, no world is left; destroys singletons, CSDlc among them
+kParryTell | 0x2D0480 | 7 | sig: 48 83 EC 48 48 85 C9 74 73 48 8B 41 08 48 8B 0D ?? ?? ?? ?? C7 44 24 20 07 00 00 | bool (ChrIns* attacker): tells the enemies around that this attack can be parried (message 7 -> interrupt 24, INTERUPT_ParryTiming); called only by 435CE0, in every frame of an attacker while the animation event holds bit 36 of its action flags +40h (DS3 0x3AF3F0)
+kStickHeld | 0x3DC4C7 | 7 | sig: 0F 10 B7 C0 00 00 00 0F 29 75 B0 41 0F 28 | inside 3DC390, the pad's way of a free run (PadManipulator rdi): movups xmm6, [rdi+C0h], the stick of the frame before; xmm8 (and [rbp-60h]) the stick now; more than 45 degrees apart: no way to go in this frame (DS3 0x5E2020)
+kSteerWait | 0xBE9A92 | 8 | sig: F3 0F 5C 05 ?? ?? ?? ?? 0F 2F F0 F3 0F 11 | inside CSHkAiCharacter's step BE97F0 (rdi): subss xmm0, [1/30], what is left (+270h) of an enemy's wait for another one (DS3 0xD71C2C)
+kSteerPlace | 0xBE9BDF | 7 | sig: 48 63 87 5C 02 00 00 4D 8B C6 48 83 C0 04 | in the same step: movsxd rax, [rdi+25Ch]: the way of this frame (xmm7) goes into the ring at +40h (30 places, +258h the oldest, +25Ch the next, +260h how many count) (DS3 0xD71D10)
+kSteerMean | 0xBE9C1E | 0 | sig: 48 8B CF E8 ?? ?? ?? ?? 0F 28 38 F3 0F 10 | in the same step, behind it: the mean of the ring (rcx = rdi, rdx = rbp-49h) becomes the way
+kLimpStep | 0xC825AE | 8 | sig: F3 0F 58 05 ?? ?? ?? ?? F3 0F 11 45 6F 48 8D | inside C82510, the step of a body that goes limp (rbx): addss xmm0, [1/30], its share +1F8h, 0 to 1, for the limits of its joints (DS3 0x7F53C7)
+kLogoStep | 0xB0DF2D | 9 | sig: 74 53 48 8B 05 ?? ?? ?? ?? 48 85 C0 75 2E | the title's step that shows the makers' logos: je to them, past the game's own way round them (byte [this+B8h], always 0 in this exe), which goes to the same step 3 as the last logo does
+kChrDebug | 0x3D6D228 | 0 | sig: 48 8B 0D ?? ?? ?? ?? 48 85 C9 74 13 B8 01 00 ->3 | CSChrDebug*: how many characters come in at once; byte +F4h is 1 while the game hurries: a load, and the black screen of a rest (60FA06, 61010C)
+kUnicodeLists | 0x1150930 | 9 | sig: 48 83 EC 38 44 89 4C 24 20 4D 8B C8 44 8B C2 | bool (char* UnicodeData, u32 size, char* BidiBrackets, u32 size), once in a process, from CSScaleformStep::STEP_WaitUnicodeLoad (D71F20): cuts both lists into lines with strtok in the files' own buffers, which have no zero at the end (1211C20): it runs on into the next block's header (startfault.h)
+kMainHeap | 0x3B47638 | 0 | sig: 4C 8B C6 48 8B D0 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 84 C0 74 3B 48 89 3D ->9 | the MAIN heap, an object in the exe (DLRobustHeap): size, +8 free bytes, +10h used blocks, +20h the tree of free blocks, +30h its end (the last header)
+kLogosPassed | 0xB0DF2F | 7 | sig: 48 8B 05 ?? ?? ?? ?? 48 85 C0 75 2E 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 4C 8B C8 4C 8D 05 ?? ?? ?? ?? BA B4 00 00 00 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8B 05 ?? ?? ?? ?? C6 80 B0 06 00 00 01 BA 03 00 | the title's step that shows the makers' logos: the first thing behind the je to them (kLogoStep), where it comes only when they are left out

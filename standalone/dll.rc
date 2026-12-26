@@ -1,0 +1,33 @@
+// Resources of er_fps_unlock.dll. build.bat compiles this from the repository root.
+#include <winver.h>
+#include "version.h"
+#include "ptc_build.h"  // build\obj: PTC_VERSION_NUMS from version.h
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION PTC_VERSION_NUMS
+PRODUCTVERSION PTC_VERSION_NUMS
+FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+FILEFLAGS 0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_DLL
+FILESUBTYPE VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName", "zofrea1"
+            VALUE "FileDescription", "Elden Ring FPS Unlock (loaded by ER-FPS-Unlock.exe)"
+            VALUE "FileVersion", ER_FPS_UNLOCK_VERSION
+            VALUE "InternalName", "ER-FPS-Unlock"
+            VALUE "LegalCopyright", "Copyright (C) 2026 zofrea1. GPL-3.0-or-later."
+            VALUE "OriginalFilename", "er_fps_unlock.dll"
+            VALUE "ProductName", "Elden Ring FPS Unlock"
+            VALUE "ProductVersion", ER_FPS_UNLOCK_VERSION
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END
