@@ -333,6 +333,51 @@ void put_in(Which w, bool ok) {
     g_fix[w].on = false;  // (one of its hooks may be in: it then leaves the game's instruction as it is)
 }
 
+// ---------------------------------------------------------------- the memory of the enemies' scripts (framefix.h)
+bool g_memory_in = false;
+std::string g_memory_why;
+std::atomic<bool> g_memory_on{true};
+struct Memory {
+    std::atomic<int> most{0}, cleanings{0}, early{0};
+    std::atomic<int64_t> ticks{0}, longest{0};
+} g_memory;  // diagnostics
+// Lua 5.0 (the game's class DLLua: +28h the state; +20h what all its threads share, +3Ch there the bytes in use).
+int in_use(uintptr_t man) {
+    const uintptr_t lua = *reinterpret_cast<const uintptr_t*>(man + 0xB8);
+    const uintptr_t state = lua ? *reinterpret_cast<const uintptr_t*>(lua + 0x28) : 0;
+    const uintptr_t shared = state ? *reinterpret_cast<const uintptr_t*>(state + 0x20) : 0;
+    return shared ? *reinterpret_cast<const int*>(shared + 0x3C) : 0;
+}
+struct GameTime {
+    uintptr_t vtable;
+    float seconds;
+};
+void (*g_memory_timer)(uintptr_t man, const GameTime* time, bool now) = nullptr;
+void hk_memory_timer(uintptr_t man, const GameTime* time, bool now) {
+    const int used = in_use(man);
+    if (FPSU_DIAGNOSTICS && used > g_memory.most.load(std::memory_order_relaxed)) g_memory.most = used;
+    GameTime frame = *time;
+    if (g_memory_on.load(std::memory_order_relaxed)) {
+        frame.seconds = memory_step(frame.seconds);
+        if (!now && used > kMemoryFull) {
+            now = true;
+            if (FPSU_DIAGNOSTICS) ++g_memory.early;
+            LOG_FIRST("[fps] Done: the enemies' scripts used %.1f MB, and it was cleaned before its time", used / 1048576.0);
+        }
+    }
+    g_memory_timer(man, &frame, now);
+}
+void (*g_memory_sweep)(uintptr_t work) = nullptr;  // diagnostics: how long it takes
+void hk_memory_sweep(uintptr_t work) {
+    LARGE_INTEGER from, to;
+    QueryPerformanceCounter(&from);
+    g_memory_sweep(work);
+    QueryPerformanceCounter(&to);
+    ++g_memory.cleanings;
+    g_memory.ticks += to.QuadPart - from.QuadPart;
+    if (to.QuadPart - from.QuadPart > g_memory.longest) g_memory.longest = to.QuadPart - from.QuadPart;
+}
+
 std::string told_and_forgotten() {
     const std::lock_guard<std::mutex> lock(g_seen_lock);
     char one[256];
@@ -459,6 +504,14 @@ void early() {
     put_in(kStick, addr::mid_hook(addr::kStickHeld, &on_stick_held));
     put_in(kSteer, addr::mid_hook(addr::kSteerWait, &on_steer_wait) && addr::kSteerMean.rva && addr::mid_hook(addr::kSteerPlace, &on_steer_place));
     put_in(kLimp, addr::mid_hook(addr::kLimpStep, &on_limp_step));
+    g_memory_timer = reinterpret_cast<decltype(g_memory_timer)>(
+        addr::detour(addr::kAiMemoryTimer, reinterpret_cast<void*>(&hk_memory_timer)));
+    g_memory_in = g_memory_timer != nullptr;
+    if (!g_memory_in) g_memory_why = core::last_error();
+    if (FPSU_DIAGNOSTICS) {
+        g_memory_sweep = reinterpret_cast<decltype(g_memory_sweep)>(
+            addr::detour(addr::kAiMemorySweep, reinterpret_cast<void*>(&hk_memory_sweep)));
+    }
     g_force_in = addr::mid_hook(addr::kBulletForce, &on_bullet_force);
     if (!g_force_in) g_force_why = core::last_error();
     g_wait_frames = reinterpret_cast<decltype(g_wait_frames)>(
@@ -487,6 +540,11 @@ void report() {
         } else {
             LOG_ERROR("[fps] What the game counts in frames: `%s` is NOT mended: %s", f.name, f.why.c_str());
         }
+    }
+    if (g_memory_in) {
+        LOG_INFO("[fps] Ready: The memory of the enemies' scripts is cleaned after as many frames as at 60 a second");
+    } else {
+        LOG_ERROR("[fps] The memory of the enemies' scripts can run full at a high frame rate, NOT mended: %s", g_memory_why.c_str());
     }
     if (g_race_in) {
         LOG_INFO("[fps] Ready: The Warhawks' barrel leaves the claws before the scripts take it away");
@@ -529,6 +587,19 @@ bool command(const char* line, char* reply, unsigned size) {
         s += one + told_and_forgotten();
         LOG_INFO("[fps] %s", s.c_str());
         std::snprintf(reply, size, "%s", s.c_str());
+        return true;
+    }
+    if (std::strncmp(line, "scriptmem", 9) == 0) {
+        if (std::sscanf(line + 9, "%d", &n) == 1) g_memory_on = n != 0;
+        LARGE_INTEGER second;
+        QueryPerformanceFrequency(&second);
+        const int times = g_memory.cleanings.exchange(0);
+        const double ms = 1000.0 / static_cast<double>(second.QuadPart);
+        const double all = static_cast<double>(g_memory.ticks.exchange(0)) * ms, longest = static_cast<double>(g_memory.longest.exchange(0)) * ms;
+        std::snprintf(reply, size, "scriptmem: %s; most in use %.2f MB, cleaned %d times (%d before its time), %.2f ms each, the longest %.2f ms",
+                      !g_memory_in ? "NOT in" : g_memory_on ? "mended" : "as the game has it", g_memory.most.exchange(0) / 1048576.0, times,
+                      g_memory.early.exchange(0), times ? all / times : 0.0, longest);
+        LOG_INFO("[fps] %s", reply);
         return true;
     }
     if (std::sscanf(line, "barrellog %d", &n) == 1) {

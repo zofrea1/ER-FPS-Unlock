@@ -29,6 +29,12 @@
 //   steer  An enemy that stands aside for another one waits by 1/30 s a frame (twice as long at 30), and its way is the mean
 //          of its last ten frames (1/6 s at 60, 1/3 s at 30).
 //   limp   A body goes limp in 30 frames: half a second at 60, a second at 30.
+// And a belt, for something that ends the game: the memory of the enemies' scripts (CS::CSAiLua) is cleaned every half
+// second, and Lua never cleans by itself there. At some 9 MB it finds no more room, nobody catches its error, and it calls
+// exit(1). Commonly there is 1 to 1.5 MB in it at any rate. But an opponent that fights like a player leaves 0.15 MB for each
+// plan it makes, and one that made a new plan in nearly every frame filled it at 120 frames a second (26 December 2026, in a
+// session, the fight with Ensha). The half second is 30 frames at most now, as at 60; and above 6 MB it is cleaned at once, in
+// the game's own way.
 // Hidden key FrameFixes = false: none of all this, the game as it is.
 
 namespace framefix {
@@ -42,7 +48,7 @@ void tick(float step, float waits);
 void report();
 // Diagnostics: `barrel 0|1` (the fix off and on, for a comparison) and `barrellog N` (the next N barrels' flights);
 // `framefix` what those four did since the last time it was asked, `framefix NAME|all 0|1` off and on,
-// `framefix flick N MS` turns the run by itself, N times, in MS each (60).
+// `scriptmem [0|1]` that memory since the last time, and its mend off and on; `framefix flick N MS` turns the run by itself, N times, in MS each (60).
 bool command(const char* line, char* reply, unsigned size);
 
 }  // namespace framefix

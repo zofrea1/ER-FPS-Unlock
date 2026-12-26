@@ -16,6 +16,11 @@ namespace framefix {
 
 constexpr float kGameFrame = 1.0f / 60.0f;  // the frame the game's numbers are meant for
 
+// The memory of the enemies' scripts: by how much the half second to its next cleaning falls in a frame, and from how many
+// bytes on it does not wait for that. What fills it goes by the frame.
+constexpr int kMemoryFull = 6 << 20;
+inline float memory_step(float step) { return step > kGameFrame ? step : kGameFrame; }  // (also for one that is no number)
+
 // How much of one of the game's own frames is this one? The step that the game takes (its flipper, E85F20) is the mean of
 // its last 16 frames, and never more than 1/20 s: one long frame shows in it for 16.
 class Pace {
