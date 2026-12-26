@@ -167,4 +167,40 @@ private:
     uintptr_t who_ = 0;
 };
 
+// ---------------------------------------------------------------- the picture and the interface (framefix_look.cpp)
+// A whole number that goes by `a_frame` in each of the game's own frames, for the frame from `before` to `clock`: as fast, spread
+// over the frames there are.
+inline int spread(int a_frame, double clock, double before) {
+    const double a_second = a_frame * 60.0;
+    return static_cast<int>(std::floor(clock * a_second) - std::floor(before * a_second));
+}
+// The share of the way that the game goes a frame, for a frame of this length.
+inline float share_for(float share, float part) { return share < 1.0f ? 1.0f - std::pow(1.0f - share, part) : share; }
+
+// A gauge's points in one of the game's frames, and where they take it (8C0F90, which goes past its goal on the way down and
+// leaves the rest to its caller).
+inline int gauge_points(int most, float rate) { return (std::max)(1, static_cast<int>(static_cast<float>(most) * rate * kGameFrame)); }
+inline int gauge_moved(int now, int goal, int most, int points) {
+    return now < goal ? (std::min)(now + points, (std::min)(goal, most)) : now > goal ? (std::max)(now - points, (std::min)(goal, 0)) : now;
+}
+
+// The rune counter goes a ninth of the way a frame, at least 1. `first`: the step that the game takes for its one frame, of
+// `left` to go. The steps of `frames` of its own frames together.
+inline int rune_steps(int left, int first, int frames) {
+    int all = 0;
+    for (int step = first; frames > 0 && left; --frames) {
+        all += step;
+        left -= step;
+        step = left / 9 ? left / 9 : left > 0 ? 1 : -1;
+    }
+    return all;
+}
+
+// Does a trail take a point in this frame? Its last one is `since` old, and it wants one when that is more than `before`. The
+// game asks 60 times a second; so here, once between two of the lines that lie 1/60 s apart.
+inline bool trail_takes(double now, float since, float before) {
+    const double lines = std::floor(now * 60.0) - std::floor((now - since) * 60.0);
+    return lines >= (before > 0 ? std::floor(before * 60.0) + 1 : 1);
+}
+
 }  // namespace framefix

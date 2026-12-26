@@ -7,6 +7,7 @@
 #include "core/hook.h"
 #include "core/once.h"
 #include "framebeat.h"
+#include "framefix_look.h"
 #include "fpsu_buildcfg.h"
 #include "log.h"
 
@@ -495,6 +496,7 @@ void tick(float step, float waits) {
     g_faster.store(g_pace.rate() == Pace::Rate::Faster, std::memory_order_relaxed);
     g_step.store(g_pace.step(), std::memory_order_relaxed);
     g_clock.store(g_pace.clock(), std::memory_order_relaxed);
+    look::tick(g_part.load(std::memory_order_relaxed), g_pace.clock(), g_pace.step(), g_faster.load(std::memory_order_relaxed));
 }
 
 void early() {
@@ -527,6 +529,7 @@ void early() {
         addr::detour(addr::kEffectAnswer, reinterpret_cast<void*>(&hk_effect_answer)));
     g_race_in = g_effect_answer != nullptr;
     if (!g_race_in) g_race_why = core::last_error();
+    look::early();
 }
 
 void report() {
@@ -541,6 +544,7 @@ void report() {
             LOG_ERROR("[fps] What the game counts in frames: `%s` is NOT mended: %s", f.name, f.why.c_str());
         }
     }
+    look::report();
     if (g_memory_in) {
         LOG_INFO("[fps] Ready: The memory of the enemies' scripts is cleaned after as many frames as at 60 a second");
     } else {
@@ -580,11 +584,12 @@ bool command(const char* line, char* reply, unsigned size) {
         for (Fix& f : g_fix) {
             if (words == 2 && f.in && (std::strcmp(key, f.name) == 0 || std::strcmp(key, "all") == 0)) f.on = std::atoi(value) != 0;
         }
+        if (words == 2) look::turn(key, std::atoi(value) != 0);
         std::string s = "framefix:";
         for (const Fix& f : g_fix) s += std::string(" ") + f.name + (f.in ? f.on ? "=on" : "=off" : "=NOT-IN");
         char one[64];
         std::snprintf(one, sizeof(one), "; a frame is %.2f of the game's", g_part.load());
-        s += one + told_and_forgotten();
+        s += one + told_and_forgotten() + ";" + look::told_and_forgotten();
         LOG_INFO("[fps] %s", s.c_str());
         std::snprintf(reply, size, "%s", s.c_str());
         return true;
