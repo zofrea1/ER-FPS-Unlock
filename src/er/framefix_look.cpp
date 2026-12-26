@@ -20,7 +20,7 @@
 namespace framefix::look {
 namespace {
 
-enum Which { kGauges, kRunes, kTrails, kSway, kWind, kCount };
+enum Which { kGauges, kRunes, kTrails, kSway, kWind, kWaves, kCount };
 struct Fix {
     const char* name;
     const char* what;
@@ -32,13 +32,15 @@ Fix g_fix[kCount] = {{"gauges", "The gauges' bars move by as many points a secon
                      {"runes", "The rune counter counts by the clock"},
                      {"trails", "The trails of weapons, spells and shots have their whole length above 60 frames a second"},
                      {"sway", "Swaying effects turn 60 times a second at most, not once a frame"},
-                     {"wind", "Plants turn with the wind of an effect by the clock"}};
+                     {"wind", "Plants turn with the wind of an effect by the clock"},
+                     {"waves", "The rings on water run by the clock"}};
 
 std::atomic<float> g_part{0.0f};
 std::atomic<int> g_beats{1};  // how many of the game's own frames begin with this one: 0, 1 or, below 60, more
 std::atomic<bool> g_faster{false};
 double g_clock = 0, g_before = 0;  // (the game's main thread alone)
 std::atomic<float> g_step{kGameFrame};
+std::atomic<float> g_even{1.0f};  // the mean of g_part over the last frames, 1 while that is 0
 
 float part(Which w) { return g_fix[w].on.load(std::memory_order_relaxed) ? g_part.load(std::memory_order_relaxed) : 0.0f; }
 int beats(Which w) { return part(w) > 0 ? g_beats.load(std::memory_order_relaxed) : 1; }
@@ -46,7 +48,7 @@ int beats(Which w) { return part(w) > 0 ? g_beats.load(std::memory_order_relaxed
 // Diagnostics.
 struct Seen {
     std::atomic<int> trail_points{0}, sway_counts{0}, winds{0};
-    std::atomic<double> trail_time{0}, sway_time{0};
+    std::atomic<double> trail_time{0}, sway_time{0}, wave_frames{0}, wave_time{0};
     struct Count {  // the last way of a number from its beginning to its end
         uintptr_t who = 0;
         double from = 0, last = -1, took = 0;
@@ -166,6 +168,30 @@ void on_wind_turn(core::Regs& r) {
     LOG_FIRST("[fps] Done: a plant turned with an effect's wind, by %.2f of the game's step", p);
 }
 
+// ---------------------------------------------------------------- waves
+// The rings that walkers, blows and spells make on water are a wave equation, one step a frame (1A11AD0) of 1/30 s, whatever the
+// frame's length: at 60 they run at twice the speed of their setting, and that is how the game looks. Here a step is as long
+// as the frame, times that two. The equation takes the way from the step before to the next one for the speed, so the steps
+// have to be even: the mean of the last frames.
+void on_wave_step(core::Regs& r) {
+    if (!*reinterpret_cast<const uint8_t*>(r.rsi + 0xCD)) return;  // (never: it would take the frame's time by itself)
+    if (part(kWaves) > 0) {
+        const float even = g_even.load(std::memory_order_relaxed);
+        r.xmm1.f32[0] *= even;
+        LOG_FIRST("[fps] Done: the rings on water went by %.2f of the game's step", even);
+    }
+    if (FPSU_DIAGNOSTICS) {
+        add(g_seen.wave_frames, g_step.load(std::memory_order_relaxed));
+        add(g_seen.wave_time, r.xmm1.f32[0]);
+    }
+}
+// Below some 52 frames a second that is too long for one step, and the game makes two or three of it, each with the whole
+// damping: the rings would die in half the time.
+void on_wave_damp(core::Regs& r) {
+    const auto steps = *reinterpret_cast<const uint32_t*>(r.rbx + 0x134);
+    if (part(kWaves) > 0 && steps > 1) *reinterpret_cast<float*>(r.rbx + 0x80) = r.xmm10.f32[0] / static_cast<float>(steps);
+}
+
 void put_in(Which w, bool ok) {
     g_fix[w].in = ok;
     if (ok) return;
@@ -184,6 +210,7 @@ void early() {
                       addr::mid_hook(addr::kSway64, &on_sway<addr::kSway64>) && addr::mid_hook(addr::kSway65, &on_sway<addr::kSway65>) &&
                       addr::kSwayNodeDone.rva && addr::mid_hook(addr::kSwayNode, &on_sway_node));
     put_in(kWind, addr::mid_hook(addr::kWindTurn, &on_wind_turn));
+    put_in(kWaves, addr::mid_hook(addr::kWaveDamp, &on_wave_damp) && addr::mid_hook(addr::kWaveStep, &on_wave_step));
 }
 
 void tick(float part, double clock, float step, bool faster) {
@@ -193,6 +220,7 @@ void tick(float part, double clock, float step, bool faster) {
     g_part.store(part, std::memory_order_relaxed);
     g_faster.store(faster, std::memory_order_relaxed);
     g_beats.store(spread(1, g_clock, g_before), std::memory_order_relaxed);
+    g_even.store(evened(g_even.load(std::memory_order_relaxed), part), std::memory_order_relaxed);
 }
 
 void report() {
@@ -214,12 +242,12 @@ void turn(const char* name, bool on) {
 std::string told_and_forgotten() {
     std::string s;
     for (const Fix& f : g_fix) s += std::string(" ") + f.name + (f.in ? f.on ? "=on" : "=off" : "=NOT-IN");
-    char one[256];
-    const double trails = g_seen.trail_time.exchange(0), sways = g_seen.sway_time.exchange(0);
+    char one[320];
+    const double trails = g_seen.trail_time.exchange(0), sways = g_seen.sway_time.exchange(0), waves = g_seen.wave_frames.exchange(0);
     std::snprintf(one, sizeof(one), "; the last gauge fell %d points in %.2f s, the last runes counted: %d in %.2f s; trails: %.1f points a second; "
-                  "sway: %.1f counts a second; %d plants' frames in an effect's wind", g_seen.gauge.points, g_seen.gauge.took,
+                  "sway: %.1f counts a second; %d plants' frames in an effect's wind; waves: %.2f s a second", g_seen.gauge.points, g_seen.gauge.took,
                   g_seen.runes.points, g_seen.runes.took, trails > 0 ? g_seen.trail_points.load() / trails : 0,
-                  sways > 0 ? g_seen.sway_counts.load() / sways : 0, g_seen.winds.exchange(0));
+                  sways > 0 ? g_seen.sway_counts.load() / sways : 0, g_seen.winds.exchange(0), waves > 0 ? g_seen.wave_time.exchange(0) / waves : 0);
     g_seen.trail_points = g_seen.sway_counts = 0;
     return s + one;
 }

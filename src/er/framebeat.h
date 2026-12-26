@@ -176,6 +176,8 @@ inline int spread(int a_frame, double clock, double before) {
 }
 // The share of the way that the game goes a frame, for a frame of this length.
 inline float share_for(float share, float part) { return share < 1.0f ? 1.0f - std::pow(1.0f - share, part) : share; }
+// `part` without the jumps from frame to frame: what goes by it goes as far in all. 1 while the game counts by itself.
+inline float evened(float before, float part) { return part > 0 ? before + (part - before) / 16 : 1.0f; }
 
 // A gauge's points in one of the game's frames, and where they take it (8C0F90, which goes past its goal on the way down and
 // leaves the rest to its caller).
