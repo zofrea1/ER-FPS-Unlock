@@ -48,7 +48,7 @@ Why a launcher of its own: Steam starts the game with Easy Anti-Cheat, and with 
 
 `/bin/bash ./launch_elden_ring.sh %command%`
 
-From then on *Play* asks what to start: this mod (**Y**), or the normal game online (**B**). It works in Game Mode with the controller or the touchscreen. If Prepare to Co-op or Seamless Co-op is installed, it is offered as well.
+From then on *Play* asks what to start: this mod (**Y**), or the normal game online (**B**). It works in Game Mode with the controller or the touchscreen. A co-op mod that is installed is offered as well.
 
 What was tested: this mod by itself on one PC with Windows 11; the same frame rate part inside Prepare to Co-op on three PCs, and on a Steam Deck at about 40 frames a second. Whole playthroughs and other mods have not been tested.
 
