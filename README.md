@@ -21,23 +21,38 @@ The game holds 60 frames a second and switches every display to 60 Hz in fullscr
 
 ## What it puts right
 
-Elden Ring's speed is not tied to the frame rate: the game measures its steps itself. But some things it does once a frame, with a number made for 60 frames a second. The mod gives them the time that has really passed, by the frame rate that your PC really holds. There is no setting for it, and from 55 to 65 frames a second the four about the stick, enemies and bodies are left as the game has them.
+Elden Ring's speed is not tied to the frame rate: the game measures its steps itself. But some things it does once a frame, with a number made for 60 frames a second. The mod gives them the time that has really passed, by the frame rate that your PC really holds. There is no setting for it, and from 55 to 65 frames a second most of these are left as the game has them.
 
 | What | The game by itself above 60 | Below 60 |
 | --- | --- | --- |
+| **Movement and camera** | | |
+| A quick turn of the stick | It stops your run for a moment at 60, and no longer does at a higher rate. | A slower turn stops it too. Put right too. |
+| Hips and feet on stairs and slopes | The body follows the ground in half the time at 120. | Right by itself. |
+| The end of a slide down a slope | You come to rest sooner: after 4 cm at 240 in the place of 15. | You slide on for longer. Put right too. |
+| The camera following you, and its way to an area's own distance, height and angle | It is on you in half the time at 120. | It hangs back. Put right too. |
+| The zoom of the telescope and of aiming | All the way in 0.08 seconds at 240 in the place of 0.33. | Slower. Put right too. |
+| The range of the lock-on | It goes over to a new area's range sooner. | Later. Put right too. |
+| **Enemies and combat** | | |
 | The barrels thrown by the Warhawks of Stormveil | Above about 70 they stay in the claws, and nothing is thrown. | They are thrown as at 60. |
 | The push on such a barrel in flight | Twice as strong at 120. | Two thirds as strong at 40. Put right too. |
 | Enemies that can parry | They throw their dice on every frame of your attack, so they parry more often. | Left as it is: they look no more than once a frame. |
-| A quick turn of the stick | It stops your run for a moment at 60, and no longer does at a higher rate. | A slower turn stops it too. Put right too. |
 | Enemies standing aside for each other, and how they turn (two places) | They wait half as long at 120, and turn more sharply. | They wait longer and turn wider. Put right too. |
 | Bodies going limp | In a quarter of a second at 120 in the place of half a second. | They take longer. Put right too. |
+| Attacks that stay and hit again | A few strike again a little sooner. | Much the same. |
 | The longer waits in the game's scripts, some 25, most of them in the Land of Shadow | Over in half the time at 120. | They take longer. Those of 30 frames and more are put right too. |
+| **Picture** | | |
+| Ribbons behind weapons, spells and shots | Half as long at 120, a quarter at 240. | Right by itself. |
+| Swaying effects such as sparks, embers and leaves | They change their way more often. | Less often. Put right too. |
+| Rings on water | They run twice as fast at 120. | Slower. Put right too. |
+| Plants in the wind of an effect | They turn with it sooner. | Later. Put right too. |
+| Small gauges, such as stamina and FP: the part behind a loss | It falls faster: in half the time at 120. | A little faster. Put right too. |
+| The rune counter | It counts in half the time at 120. | Slower. Put right too. |
 
 **A crash in fights with human opponents, such as invaders, is mended.** The memory of the enemies' scripts is cleaned twice a second. An opponent who fights like a player sometimes fills it with every frame for a moment, and from about 115 frames a second it could run full before the next cleaning. The game then closed without a message. It is now cleaned after as many frames as at 60.
 
-**How sure this is.** The barrels were watched in the game at 60, 90, 120 and 240 frames a second, with and without the mod. The others come from reading the game's code and have not been compared in the game. The code was searched for steps of a thirtieth and a sixtieth of a second, and all of the scripts were read for races like the barrels'.
+**How sure this is.** All of these were found by reading the game's code. Seven were measured in the game at 40, 60 and 100 to 150 frames a second, with and without the mod: the hips, the camera, the zoom of the telescope, the swaying effects, the gauges, the rune counter and, less exactly, the ribbons. The barrels were watched at 60, 90, 120 and 240. The others have not been compared in the game.
 
-**Not looked into**: whatever moves by a share of its way each frame, as some things do in Dark Souls III, such as a sprint along a wall, feet on stairs, heads that turn towards somebody, the glow of items on the ground, the fading light of a status effect, gauges and the rune counter, and plants and cloths pushed by effects. At a high frame rate these may be faster than at 60.
+**Not looked into**: what the graphics card works out by itself, such as smoothed edges, reflections, fog and some particles, and films.
 
 ## Install
 
