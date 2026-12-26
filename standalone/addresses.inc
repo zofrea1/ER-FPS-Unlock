@@ -63,6 +63,7 @@
     X(kUnicodeLists) \
     X(kMainHeap) \
     X(kLogosPassed) \
+    X(kSaveShaders) \
 
 #ifdef ER_ADDRESS_TABLES
 static const uint8_t kCode0[] = {
@@ -144,6 +145,7 @@ static const Entry kEntries0[] = {
     {0x1150930, 9, false},  // kUnicodeLists
     {0x3B47638, 0, false},  // kMainHeap
     {0xB0DF2F, 7, false},  // kLogosPassed
+    {0xB21F90, 0, false},  // kSaveShaders
 };
 static const Table kTables[] = {
     {"2.7.2.0", 0x6AABF7E7, 0x5DFD600, kEntries0, kCode0},

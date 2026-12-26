@@ -31,7 +31,8 @@ bool all_saved() {
 
 void hk_finish(uintptr_t step) {
     if (all_saved()) {
-        LOG_INFO(PRODUCT_TAG "The game ends: everything is saved, and the process ends here (exitdlc.h)");
+        core::at<void __fastcall()>(addr::kSaveShaders)();
+        LOG_INFO(PRODUCT_TAG "The game ends: everything is saved, its finished shaders too, and the process ends here (exitdlc.h)");
         if (g_at_end) g_at_end(true);
         TerminateProcess(GetCurrentProcess(), 0);
     }

@@ -6,9 +6,10 @@
 //
 // Its game flow's last step and what follows take the game apart for 10 to 25 seconds, and do not wait for the threads that
 // still load and draw. On a busy PC that ended in 0xC0000005 at four places in one morning (2026-12-26: 0x19F3A97, 0x1EB33D6,
-// 0x114AEB0, the graphics driver). Nothing is saved there any more: the step before it has waited for the save. So the
-// process ends at that step. Only when the game's save machine is not at rest (GameMan+B80h, or a save asked for: +B72h,
-// +B73h) does it go its own way, with the one fault of it that is always there mended:
+// 0x114AEB0, the graphics driver). Nothing of the player's is saved there any more: the step before it has waited for the
+// save. Only the finished shaders are still written (%TEMP%\FS<number>.plf, 40 MB; the next start would stutter without
+// them). So they are written at that step, and the process ends there. Only when the game's save machine is not at rest
+// (GameMan+B80h, or a save asked for: +B72h, +B73h) does it go its own way, with the one fault that is always there mended:
 //
 // Its fault at its end (exit code 0xC0000374, once 0xC0000005): the archive of the DLC, `dlc1`, is mounted at the
 // title's button and taken off by that button's next press alone, never at the exit. So the file device manager frees it
