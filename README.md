@@ -33,7 +33,7 @@ Elden Ring's speed is not tied to the frame rate: the game measures its steps it
 | Bodies going limp | In a quarter of a second at 120 in the place of half a second. | They take longer. Put right too. |
 | The longer waits in the game's scripts, some 25, most of them in the Land of Shadow | Over in half the time at 120. | They take longer. Those of 30 frames and more are put right too. |
 
-Beside that, the memory of the enemies' scripts is cleaned after as many frames as at 60, and at once when it gets full. When it is full, the game ends without a word. This was seen once at 120 frames a second.
+**A crash in fights with human opponents, such as invaders, is mended.** The memory of the enemies' scripts is cleaned twice a second. An opponent who fights like a player sometimes fills it with every frame for a moment, and from about 115 frames a second it could run full before the next cleaning. The game then closed without a message. It is now cleaned after as many frames as at 60.
 
 **How sure this is.** The barrels were watched in the game at 60, 90, 120 and 240 frames a second, with and without the mod. The others come from reading the game's code and have not been compared in the game. The code was searched for steps of a thirtieth and a sixtieth of a second, and all of the scripts were read for races like the barrels'.
 
