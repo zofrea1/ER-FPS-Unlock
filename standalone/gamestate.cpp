@@ -13,6 +13,7 @@ namespace {
 
 constexpr uintptr_t kOwnPlayer = 0x1E508;   // WorldChrMan: our PlayerIns
 constexpr uintptr_t kReloadAsked = 0x10;     // GameMan: the world is to be loaded again
+constexpr uintptr_t kMapLoad = 0x1E;         // CSSessionManager: a load runs, from its start to its end
 
 uintptr_t pointer(uintptr_t at) {
     uintptr_t v = 0;
@@ -35,8 +36,11 @@ bool in_game() {
 
 bool loading() {
     const uintptr_t man = addr::kGameMan.rva ? pointer(core::va(addr::kGameMan)) : 0;
-    uint8_t asked = 0;
-    return man && core::read(man + kReloadAsked, &asked, 1) && asked;
+    const uintptr_t session = addr::kCSSessionManager.rva ? pointer(core::va(addr::kCSSessionManager)) : 0;
+    uint8_t asked = 0, runs = 0;
+    if (man) core::read(man + kReloadAsked, &asked, 1);
+    if (session) core::read(session + kMapLoad, &runs, 1);
+    return asked || runs;
 }
 
 bool in_company() { return false; }  // cut off from the game's servers there are no sessions
