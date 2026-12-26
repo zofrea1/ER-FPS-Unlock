@@ -41,6 +41,14 @@ Elden Ring's speed is not tied to the frame rate: the game measures its steps it
 
 Your characters are your usual ones. To play normally, start Elden Ring from Steam as always: nothing of this mod is loaded then. To remove the mod, delete the two.
 
+Why a launcher of its own: Steam starts the game with Easy Anti-Cheat, and with that no mod may be loaded. `ER-FPS-Unlock.exe` starts the game without it. There is no DLL in the game's folder that a normal start could find.
+
+**On the Steam Deck and other Linux PCs**, copy `launch_elden_ring.sh` from the download into the `Game` folder too. In Steam, open Elden Ring's *Properties*, *General*, and put this line into *Launch Options*:
+
+`/bin/bash ./launch_elden_ring.sh %command%`
+
+From then on *Play* asks what to start: this mod (**Y**), or the normal game online (**B**). It works in Game Mode with the controller or the touchscreen. If Prepare to Co-op or Seamless Co-op is installed, it is offered as well.
+
 What was tested: this mod by itself on one PC with Windows 11; the same frame rate part inside Prepare to Co-op on three PCs, and on a Steam Deck at about 40 frames a second. Whole playthroughs and other mods have not been tested.
 
 It knows version 2.7.2.0 of the game. With another version the game runs as it is, and a message says so.

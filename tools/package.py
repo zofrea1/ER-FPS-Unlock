@@ -25,9 +25,11 @@ NAME = GAME + "-FPS-Unlock"
 if GAME == "ER":
     BINARIES = ["ER-FPS-Unlock.exe", "FPSUnlock/er_fps_unlock.dll"]
     INI = "FPSUnlock/ER-FPS-Unlock.ini"
+    SCRIPTS = {"launch_elden_ring.sh": "linux/launch_elden_ring.sh"}  # for Linux and the Steam Deck
 else:
     BINARIES = ["dinput8.dll"]
     INI = "DS3-FPS-Unlock.ini"
+    SCRIPTS = {}
 PAPERS = {"README.md": "README.md", "NOTICE.md": "NOTICE.md", "LICENSE.txt": "LICENSE",
           "FPS-Unlock-LICENSE.txt": "src/common/LICENSE",
           "dearxan-LICENSE-MIT.txt": "third_party/dearxan/LICENSE-MIT",
@@ -83,7 +85,7 @@ def make(path):
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for name in BINARIES + [INI]:
             z.write(os.path.join(ROOT, "build", "out", *name.split("/")), name)
-        for name, source in PAPERS.items():
+        for name, source in {**PAPERS, **SCRIPTS}.items():
             z.write(os.path.join(ROOT, *source.split("/")), name)
 
 
@@ -92,7 +94,7 @@ def check(path):
         finding(f"the zip's name is not {NAME}-v{VERSION}.zip")
     with zipfile.ZipFile(path) as z:
         held = {i.orig_filename: z.read(i) for i in z.infolist()}
-    files = set(BINARIES) | {INI} | set(PAPERS)
+    files = set(BINARIES) | {INI} | set(PAPERS) | set(SCRIPTS)
     for name in sorted(files - set(held)):
         finding(f"missing: {name}")
     for name in sorted(set(held) - files):
@@ -101,6 +103,8 @@ def check(path):
         return len(held), 0
 
     for name, data in held.items():
+        if name in SCRIPTS and b"\r" in data:
+            finding(f"{name}: Windows' line ends, bash cannot run it")
         if name not in BINARIES:
             personal(name, data.decode("utf-8", "replace").splitlines())
             continue
