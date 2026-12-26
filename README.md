@@ -2,7 +2,7 @@
 
 A higher frame rate for Elden Ring, with what the game counts in frames put right, faster loads and a settings page in the game.
 
-**This mod is for offline play.** Its launcher starts the game without Easy Anti-Cheat and keeps it away from FromSoftware's servers, so there are no summons, messages or invasions while it is on. For playing with friends there is [Prepare to Co-op for Elden Ring](https://github.com/zofrea1/Prepare-to-Coop), which has all of this built in: use one of the two, not both.
+**This mod is for offline play.** Its launcher starts the game without Easy Anti-Cheat and keeps it away from FromSoftware's servers, so there are no summons, messages or invasions while it is on. For playing with friends there is Prepare to Co-op for Elden Ring, which has all of this built in: use one of the two, not both.
 
 ## What it does
 
