@@ -193,17 +193,17 @@ std::string load_dll(HANDLE process, const std::wstring& dll, const Block& block
         std::snprintf(hex, sizeof(hex), "%08lX", code);
         return std::string("the game ended while " PRODUCT_THE " was being loaded (code ") + hex + ")";
     }
-    if (which == WAIT_TIMEOUT) return "the mod's DLL" " gave no answer in two minutes";
-    if (which != WAIT_OBJECT_0) return "Windows could not wait for " "the mod's DLL" " (error " + std::to_string(GetLastError()) + ")";
+    if (which == WAIT_TIMEOUT) return PRODUCT_THE "'s DLL gave no answer in two minutes";
+    if (which != WAIT_OBJECT_0) return "Windows could not wait for " PRODUCT_THE "'s DLL (error " + std::to_string(GetLastError()) + ")";
     const uint32_t state = block.view->state;
     MemoryBarrier();
     if (state == launch::kRefused) {
         char why[sizeof(block.view->why)];
         strncpy_s(why, block.view->why, _TRUNCATE);
-        return why[0] ? why : "the mod's DLL" " refused the start";
+        return why[0] ? why : PRODUCT_THE "'s DLL refused the start";
     }
     if (!module || state != launch::kGuarded) {
-        return "the mod's DLL" " (" PRODUCT_DLL ") could not be loaded into the game: a virus scanner may have blocked it, "
+        return PRODUCT_THE "'s DLL (" PRODUCT_DLL ") could not be loaded into the game: a virus scanner may have blocked it, "
                "or the file is damaged";
     }
     return {};
