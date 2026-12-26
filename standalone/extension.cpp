@@ -6,12 +6,15 @@
 //      does not let the game run. Then the executable's version, read only, and dearxan is started.
 //   2. dearxan's callback, at the game's entry point: Arxan is neutered; the cut-off's second part; the ownership check's
 //      gate (core/ownership.h: dearxan switches SteamStub's own question off, so it is asked again).
-//   3. Steam has said the account owns the game: the frame rate's changes go in (`early`, dllmain.cpp).
+//   3. Steam has said the account owns the game: the frame rate's changes go in (`early`, dllmain.cpp), and from the game's first
+//      frame on its main thread runs framerate::tick (the cap, the speed, faster loads, the frame rate really held).
 // Any step that does not work leaves the game as it is, still cut off, and a message box says why.
 #include "addr.h"
 #include "core/arxan.h"
 #include "core/cutoff.h"
 #include "core/exitdlc.h"
+#include "core/hook.h"
+#include "core/imports.h"
 #include "core/ownership.h"
 #include "core/secondcopy.h"
 #include "core/startlog.h"
@@ -55,6 +58,30 @@ void refuse(const std::string& why) {
                           why.c_str());
 }
 
+// Each frame on the game's main thread: the game calls SteamAPI_RunCallbacks once a frame, first thing. The import slot points here.
+void (*g_run_callbacks)() = nullptr;
+void hk_run_callbacks() {
+    g_run_callbacks();
+    static bool told = false;
+    if (!told) {
+        told = true;
+        LOG_INFO("[fps] The game's frame is watched: the settings page's changes count at once");
+    }
+    framerate::tick(false);
+}
+
+void install_tick() {
+    const HMODULE api = GetModuleHandleW(L"steam_api64.dll");
+    const auto real = api ? reinterpret_cast<uintptr_t>(GetProcAddress(api, "SteamAPI_RunCallbacks")) : 0;
+    const uintptr_t slot = core::import_slot("steam_api64.dll", "SteamAPI_RunCallbacks");
+    uintptr_t old = 0;
+    g_run_callbacks = reinterpret_cast<void (*)()>(real);
+    if (!real || !slot || !core::swap_pointer_abs(slot, real, reinterpret_cast<const void*>(&hk_run_callbacks), &old)) {
+        core::startlog::error("[fps] The game's frame is NOT watched: what the settings page changes counts from the next start, and "
+                              "what the game counts in frames is put right for 60 frames a second only");
+    }
+}
+
 // Steam has said the account owns the game: the game's main thread right after its SteamAPI_Init, or the start-up thread when
 // the gate could not go in.
 void owned() {
@@ -63,6 +90,7 @@ void owned() {
     if (!g_cutoff_complete) return;
     core::exitdlc::install();
     if (g_early) g_early();
+    install_tick();
     g_on = true;
 }
 
