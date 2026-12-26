@@ -15,6 +15,8 @@
 //   sway    Effects that sway (sparks, leaves, embers, insects) turn at random after so many frames: four times as often at
 //           240, so that they tremble on the spot.
 //   wind    The wind of an effect turns the way in which a plant bends by 0 to 2% a frame.
+//   waves   The rings that walkers and effects make on water go on by 1/30 s in every frame: at 240 they run away four times as
+//           fast as at 60 and are gone in a quarter of the time, at 30 they creep.
 
 #include <string>
 
