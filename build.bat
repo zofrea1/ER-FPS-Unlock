@@ -22,9 +22,9 @@ for %%d in (%OBJ%\dll %OBJ%\hook %OBJ%\launcher %OUT%\FPSUnlock) do (
 set PYEXE=%LOCALAPPDATA%\Programs\Python\Python311\python.exe
 if exist "%PYEXE%" (
     "%PYEXE%" tools\er_addresses.py fresh
-    if errorlevel 1 exit /b 1
+    if errorlevel 1 goto :failed
     "%PYEXE%" tools\lang_er.py check
-    if errorlevel 1 exit /b 1
+    if errorlevel 1 goto :failed
 )
 set VCVARS="C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvarsall.bat"
 set DIAG=
@@ -53,7 +53,7 @@ set VERSION=
 for /f "tokens=3 delims= " %%v in ('findstr /c:"#define ER_FPS_UNLOCK_VERSION" standalone\version.h') do set VERSION=%%~v
 if "%VERSION%"=="" (
     echo Could not read the version from standalone\version.h
-    exit /b 1
+    goto :failed
 )
 > %OBJ%\ptc_build.h echo #define PTC_COMMIT "%COMMIT%"
 >> %OBJ%\ptc_build.h echo #define PTC_BRANCH "%BRANCH%"
@@ -69,3 +69,8 @@ if errorlevel 1 exit /b 1
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\make_ini.ps1 -Out %OUT%\FPSUnlock\ER-FPS-Unlock.ini "-Kind" "%~1"
 if errorlevel 1 exit /b 1
 echo Built %OUT%\ER-FPS-Unlock.exe, FPSUnlock\er_fps_unlock.dll and its INI (%KIND%, commit %COMMIT%)
+exit /b 0
+
+rem (An "exit /b 1" inside a block in brackets is lost when cmd /c starts this file without "call": the caller read 0.)
+:failed
+exit /b 1
