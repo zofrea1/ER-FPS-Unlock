@@ -117,6 +117,13 @@ for key, label in choices:
 root.bind('<Escape>', lambda e: root.destroy())
 root.bind('<KeyPress>', lambda e: choose(e.keysym.lower()))
 root.update_idletasks()
+# As large as the screen allows.
+size = 18
+while size > 8 and (root.winfo_reqwidth() > root.winfo_screenwidth() - 40
+                    or root.winfo_reqheight() > root.winfo_screenheight() - 60):
+    size -= 1
+    fixed.configure(size=size)
+    root.update_idletasks()
 root.minsize(root.winfo_reqwidth(), root.winfo_reqheight())
 root.after(30, read_pads)
 root.mainloop()
