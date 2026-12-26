@@ -25,6 +25,8 @@ The game holds 60 frames a second and switches every display to 60 Hz in fullscr
 
 Your characters are your usual ones. To play normally, start Elden Ring from Steam as always: nothing of this mod is loaded then. To remove the mod, delete the two.
 
+What was tested: this mod by itself on one PC with Windows 11; the same frame rate part inside Prepare to Co-op on three PCs, and on a Steam Deck at about 40 frames a second. Whole playthroughs and other mods have not been tested.
+
 It knows version 2.7.2.0 of the game. With another version the game runs as it is, and a message says so.
 
 ## Settings
@@ -43,6 +45,10 @@ Press **F1**, or **Y** on a controller in the pause menu. The page writes what y
 | `SettingsMenu`, `SettingsMenuKey` | `true`, `F1` | The settings page, and its key: F1 to F12, or none. |
 | `Language` | `auto` | The page's language: the game's, or a language's name in English. |
 
+## Help and bug reports
+
+Send the log with a report: `FPSUnlock\ER-FPS-Unlock.log`, and the `.dmp` file beside it when there is one. The log holds the game folder's path.
+
 ## Build
 
 Visual Studio 2022 with the C++ tools: `build.bat` (a test build, with a save folder of its own), `build.bat release`. The build fetches dearxan's release once and checks its SHA-256.
@@ -51,4 +57,4 @@ Visual Studio 2022 with the C++ tools: `build.bat` (a test build, with a save fo
 
 ## Credits and licenses
 
-See `NOTICE.md`. dearxan by tremwil neuters Arxan; SafetyHook by cursey and Zydis by zyantific place the hooks; uberhalit's *Elden Ring FPS Unlocker and More* showed where the game keeps its frame time, its refresh rate, its field of view and its speed.
+The FPS Unlock is under the GNU General Public License, version 3 or later (`LICENSE`); its `src/common` is under the MIT License. `NOTICE.md` names everything that is built in. dearxan by tremwil switches off the game's Arxan protection; SafetyHook by cursey and Zydis by zyantific change the game's code in memory; uberhalit's *Elden Ring FPS Unlocker and More* showed where the game keeps its frame time, its refresh rate, its field of view and its speed.
