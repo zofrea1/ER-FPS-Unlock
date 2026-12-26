@@ -8,6 +8,7 @@
 #include "core/hook.h"
 #include "core/once.h"
 #include "framefix.h"
+#include "hdr.h"
 #include "lang.h"  // TR, in PRODUCT_SPEED_HINT_W
 #include "loadspeed.h"
 #include "fpsu_buildcfg.h"
@@ -348,6 +349,7 @@ void install(bool page) {
     if (!g_start_in) LOG_ERROR("[fps] The fullscreen refresh rate (the start) is NOT in: %s", g_start_why.c_str());
     if (!g_fov_in) LOG_ERROR("[fps] The field of view is NOT in: %s", g_fov_why.c_str());
     framefix::report();
+    hdr::report();
     if (page) settingspage_add_page(L"Frame rate", kRows, _countof(kRows));
 }
 
@@ -380,7 +382,7 @@ uint32_t interval(uint32_t games) {
 }
 
 bool command(const char* line, char* reply, unsigned size) {
-    if (framefix::command(line, reply, size) || loadspeed::command(line, reply, size)) return true;
+    if (framefix::command(line, reply, size) || loadspeed::command(line, reply, size) || hdr::command(line, reply, size)) return true;
     if (!FPSU_DIAGNOSTICS || std::strncmp(line, "fps", 3) != 0 || (line[3] && line[3] != ' ')) return false;
     char key[32] = "", value[32] = "";
     const int n = std::sscanf(line + 3, "%31s %31s", key, value);

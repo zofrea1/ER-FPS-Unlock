@@ -6,6 +6,7 @@ src\er\settings.cpp
 src\er\addr.cpp
 src\er\framerate.cpp
 src\er\framefix.cpp
+src\er\hdr.cpp
 src\er\loadspeed.cpp
 src\er\startfault.cpp
 src\er\settingsmenu.cpp

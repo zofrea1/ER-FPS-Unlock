@@ -10,6 +10,7 @@ The game holds 60 frames a second and switches every display to 60 Hz in fullscr
 
 - **A higher frame rate**, or a lower one for a handheld such as the Steam Deck (`MaxFPS`): the settings page has steps of one or two frames from 30 to 90, and the INI takes any whole number from 30 to 1000. In fullscreen the game uses your display's fastest refresh rate (`FullscreenRefreshRate`). Vertical sync can be turned off (`VSync`). With it on, the frame rate cannot go above the display's refresh rate.
 - **The right timing at any frame rate**: what the game counts in frames is put right. It is listed under [What it puts right](#what-it-puts-right).
+- **HDR in a window**: the game has HDR in fullscreen only, and sets it to off when you open its options in a window. Now it works in a borderless and an ordinary window too, as long as HDR is on in Windows for that display. The game's own *HDR* option turns it on and off.
 - **Faster loads** (`FasterLoads`): behind a loading screen the game loads at full speed. By itself it does so by one step a frame and at the lowest priority, so that a busy PC or a low frame rate makes loads longer.
 - **A rare crash of the game's own at the start is mended**: at every start the game reads on past the end of one of its files in memory. Now and then it also wrote there, and could crash. It stops at the end now.
 - **No logos at the start** (`SkipIntro`): the game goes straight to its title screen, at the start and when you return to it.
