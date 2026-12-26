@@ -9,14 +9,30 @@ A higher frame rate for Elden Ring, with what the game counts in frames put righ
 The game holds 60 frames a second and switches every display to 60 Hz in fullscreen. The page *Frame rate* of the settings, and `[FPSUnlock]` in the settings file, change that:
 
 - **A higher frame rate**, or a lower one for a handheld such as the Steam Deck (`MaxFPS`): the settings page has steps of one or two frames from 30 to 90, and the INI takes any whole number from 30 to 1000. In fullscreen the game uses your display's fastest refresh rate (`FullscreenRefreshRate`). Vertical sync can be turned off (`VSync`). With it on, the frame rate cannot go above the display's refresh rate.
-- **Speed is not tied to the frame rate**: the game measures its steps itself. What it counts in frames instead is put right, by the frame rate that your PC really holds:
-  - Above 60 frames a second, the barrels thrown by the Warhawks of Stormveil leave their claws again (they stayed there above about 70), and enemies that can parry do so no more often than at 60.
-  - Above and below 60, for example at 40 on a handheld: a quick turn of the stick stops your run as it does at 60, no more and no less often; enemies stand aside for each other for as long, and turn as quickly; a body goes limp in the same time; and the longer waits in the game's scripts, most of them in the Land of Shadow, take the same time.
+- **The right timing at any frame rate**: what the game counts in frames is put right. It is listed under [What it puts right](#what-it-puts-right).
 - **Faster loads** (`FasterLoads`): behind a loading screen the game loads at full speed. By itself it does so by one step a frame and at the lowest priority, so that a busy PC or a low frame rate makes loads longer.
 - **A rare crash of the game's own at the start is mended**: at every start the game reads on past the end of one of its files in memory. Now and then it also wrote there, and could crash. It stops at the end now.
 - **No logos at the start** (`SkipIntro`): the game goes straight to its title screen, at the start and when you return to it.
 - **A crash of the game's own as it closes is mended**: with the Shadow of the Erdtree DLC the game could end with an error after everything was saved.
 - **Field of view** and **game speed**, in percent.
+
+## What it puts right
+
+Elden Ring's speed is not tied to the frame rate: the game measures its steps itself. But some things it does once a frame, with a number made for 60 frames a second. The mod gives them the time that has really passed, by the frame rate that your PC really holds. There is no setting for it, and from 55 to 65 frames a second the four about the stick, enemies and bodies are left as the game has them.
+
+| What | The game by itself above 60 | Below 60 |
+| --- | --- | --- |
+| The barrels thrown by the Warhawks of Stormveil | Above about 70 they stay in the claws, and nothing is thrown. | They are thrown as at 60. |
+| The push on such a barrel in flight | Twice as strong at 120. | Two thirds as strong at 40. Put right too. |
+| Enemies that can parry | They throw their dice on every frame of your attack, so they parry more often. | Left as it is: they look no more than once a frame. |
+| A quick turn of the stick | It stops your run for a moment at 60, and no longer does at a higher rate. | A slower turn stops it too. Put right too. |
+| Enemies standing aside for each other, and how they turn (two places) | They wait half as long at 120, and turn more sharply. | They wait longer and turn wider. Put right too. |
+| Bodies going limp | In a quarter of a second at 120 in the place of half a second. | They take longer. Put right too. |
+| The longer waits in the game's scripts, some 25, most of them in the Land of Shadow | Over in half the time at 120. | They take longer. Those of 30 frames and more are put right too. |
+
+**How sure this is.** The barrels were watched in the game at 60, 90, 120 and 240 frames a second, with and without the mod. The others come from reading the game's code and have not been compared in the game. The code was searched for steps of a thirtieth and a sixtieth of a second, and all of the scripts were read for races like the barrels'.
+
+**Not looked into**: whatever moves by a share of its way each frame, as some things do in Dark Souls III, such as a sprint along a wall, feet on stairs, heads that turn towards somebody, the glow of items on the ground, the fading light of a status effect, gauges and the rune counter, and plants and cloths pushed by effects. At a high frame rate these may be faster than at 60.
 
 ## Install
 
