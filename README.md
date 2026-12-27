@@ -50,7 +50,7 @@ Elden Ring's speed is not tied to the frame rate: the game measures its steps it
 
 **A crash in fights with human opponents, such as invaders, is mended.** The memory of the enemies' scripts is cleaned twice a second. An opponent who fights like a player sometimes fills it with every frame for a moment, and from about 115 frames a second it could run full before the next cleaning. The game then closed without a message. It is now cleaned after as many frames as at 60.
 
-**How sure this is.** All of these were found by reading the game's code. Seven were measured in the game at 40, 60 and 100 to 150 frames a second, with and without the mod: the hips, the camera, the zoom of the telescope, the swaying effects, the gauges, the rune counter and, less exactly, the ribbons. The barrels were watched at 60, 90, 120 and 240. The others have not been compared in the game.
+**How sure this is.** All of these were found by reading the game's code. Eight were measured in the game at 40, 60 and 90 to 150 frames a second, with and without the mod: the hips, the end of a slide, the camera, the zoom of the telescope, the swaying effects, the gauges, the rune counter and, less exactly, the ribbons. The barrels were watched at 60, 90, 120 and 240. The others have not been compared in the game.
 
 **Not looked into**: what the graphics card works out by itself, such as smoothed edges, reflections, fog and some particles, and films.
 
