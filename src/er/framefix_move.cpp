@@ -18,7 +18,7 @@
 namespace framefix::move {
 namespace {
 
-enum Which { kSlide, kHips, kCamera, kLock, kRehit, kZoom, kCount };
+enum Which { kSlide, kHips, kCamera, kLock, kRehit, kZoom, kAim, kTarget, kCount };
 struct Fix {
     const char* name;
     const char* what;
@@ -31,10 +31,13 @@ Fix g_fix[kCount] = {{"slide", "What is left of a slide at the end of a slope ru
                      {"camera", "The camera follows the player, and an area's values, by the clock"},
                      {"lock", "The lock-on's ranges go to an area's own by the clock"},
                      {"rehit", "Attacks that stay hit again after as long as at 60 frames a second"},
-                     {"zoom", "The telescope and the aim zoom by the clock"}};
+                     {"zoom", "The telescope and the aim zoom by the clock"},
+                     {"aim", "The mouse aims and looks through the telescope as far as at 60 frames a second"},
+                     {"target", "A flick of the mouse changes the target as easily as at 60 frames a second"}};
 
 std::atomic<float> g_part{0.0f};
 std::atomic<float> g_step{kGameFrame};
+std::atomic<unsigned> g_frames{0};
 
 // How much of one of the game's own frames this one is; 0: hands off, the game's own number holds.
 float part(Which w) { return g_fix[w].on.load(std::memory_order_relaxed) ? g_part.load(std::memory_order_relaxed) : 0.0f; }
@@ -89,6 +92,8 @@ struct Seen {
     float rehit_meant = 0, rehit_given = 0;
     float zoom_steps = 0;
     double zoom_time = 0;
+    float aim_mouse = 0, aim_turned = 0;
+    float flick = 0;
 } g_seen;
 
 void see_slide(uintptr_t module, const float* v, float factor, float seconds) {
@@ -195,6 +200,12 @@ void on_cam_area_distance(core::Regs& r) {
     g_area_share = -1.0f;
 }
 
+// 3B11D0: the camera that stays behind. xmm1: the way to the character, of which the game takes a tenth.
+void on_cam_stays(core::Regs& r) {
+    const float more = share(kCamera, 0.1f) / 0.1f;
+    for (int i = 0; i < 3; ++i) r.xmm1.f32[i] *= more;
+}
+
 // ---------------------------------------------------------------- lock
 // 717560: three ranges, all by the share that the object keeps at +2970h (0.1, written once, when it is made).
 void on_lock_range(core::Regs& r) {
@@ -245,6 +256,56 @@ void on_scope_zoom(core::Regs& r) {
     core::jump_rva(r, addr::kScopeZoom.rva + addr::kScopeZoom.size);
 }
 
+// ---------------------------------------------------------------- aim
+// The mouse's way in this frame (xmm3), which the game multiplies by -1 (xmm2) and then by a speed and by `seconds`: so that this
+// product is as for the time of one of its own frames, always.
+void on_mouse(core::Regs& r, float seconds, const float* angles) {
+    if (FPSU_DIAGNOSTICS) {
+        // How far the last frame's way has turned it.
+        static uintptr_t camera = 0;
+        static unsigned frame = 0;
+        static float was[2] = {}, way = 0;
+        const unsigned now = g_frames.load(std::memory_order_relaxed);
+        if (camera == r.rbx && now - frame == 1 && way > 0.0f) {
+            const std::lock_guard<std::mutex> hold(g_seen_lock);
+            g_seen.aim_mouse += way;
+            g_seen.aim_turned += std::hypot(std::remainder(angles[0] - was[0], 6.2831853f), std::remainder(angles[1] - was[1], 6.2831853f));
+        }
+        camera = r.rbx;
+        frame = now;
+        was[0] = angles[0];
+        was[1] = angles[1];
+        way = std::hypot(r.xmm3.f32[0], r.xmm3.f32[1]);
+    }
+    if (!(part(kAim) > 0.0f && seconds > 0.0f)) return;
+    r.xmm2.f32[0] *= kGameFrame / seconds;
+    if (r.xmm3.f32[0] != 0.0f || r.xmm3.f32[1] != 0.0f) {
+        LOG_FIRST("[fps] Done: the mouse aimed as far as at 60 frames a second (this frame's way times %.2f)", kGameFrame / seconds);
+    }
+}
+void on_mouse_aim(core::Regs& r) { on_mouse(r, r.xmm7.f32[0], &field<float>(r.rbx, 0x12C)); }
+void on_mouse_scope(core::Regs& r) { on_mouse(r, r.xmm15.f32[0], &field<float>(r.rbx, 0xB0)); }
+
+// ---------------------------------------------------------------- target
+// 719730, once a frame while something is locked on to: xmm7 and xmm8, the mouse's way in this frame.
+void on_mouse_target(core::Regs& r) {
+    static Lately lately;
+    static unsigned frame = 0;
+    const unsigned now = g_frames.load(std::memory_order_relaxed);
+    if (now - frame != 1) lately.clear();
+    frame = now;
+    float x = r.xmm7.f32[0], y = r.xmm8.f32[0];
+    lately.add(x, y, (std::max)(r.xmm9.f32[0], 0.0f));
+    if (part(kTarget) > 0.0f) {
+        r.xmm7.f32[0] = x;
+        r.xmm8.f32[0] = y;
+    }
+    if (FPSU_DIAGNOSTICS) {
+        const std::lock_guard<std::mutex> hold(g_seen_lock);
+        g_seen.flick = (std::max)(g_seen.flick, std::hypot(r.xmm7.f32[0], r.xmm8.f32[0]));
+    }
+}
+
 void put_in(Which w, bool ok) {
     g_fix[w].in = ok;
     if (ok) return;
@@ -259,15 +320,19 @@ void early() {
     put_in(kHips, addr::mid_hook(addr::kHipsGo, &on_hips_go) && addr::mid_hook(addr::kFootGo, &on_foot_go) &&
                       addr::mid_hook(addr::kHipsBack, &on_hips_back));
     put_in(kCamera, addr::mid_hook(addr::kCamFollow, &on_cam_follow) && addr::mid_hook(addr::kCamDistance, &on_cam_distance) &&
-                        addr::mid_hook(addr::kCamArea, &on_cam_area) && addr::mid_hook(addr::kCamAreaDistance, &on_cam_area_distance));
+                        addr::mid_hook(addr::kCamArea, &on_cam_area) && addr::mid_hook(addr::kCamAreaDistance, &on_cam_area_distance) &&
+                        addr::mid_hook(addr::kCamStays, &on_cam_stays));
     put_in(kLock, addr::mid_hook(addr::kLockRange, &on_lock_range));
     put_in(kRehit, addr::mid_hook(addr::kRehitTime, &on_rehit_time));
     put_in(kZoom, addr::mid_hook(addr::kAimZoom, &on_aim_zoom) && addr::mid_hook(addr::kScopeZoom, &on_scope_zoom));
+    put_in(kAim, addr::mid_hook(addr::kMouseAim, &on_mouse_aim) && addr::mid_hook(addr::kMouseScope, &on_mouse_scope));
+    put_in(kTarget, addr::mid_hook(addr::kMouseTarget, &on_mouse_target));
 }
 
 void tick(float part, float step) {
     g_step.store(step, std::memory_order_relaxed);
     g_part.store(part, std::memory_order_relaxed);
+    g_frames.fetch_add(1, std::memory_order_relaxed);
 }
 
 void report() {
@@ -294,13 +359,14 @@ std::string told_and_forgotten() {
     Seen& n = g_seen;
     std::snprintf(one, sizeof(one),
                   "; the last slide ran out from %.2f m/s in %.0f ms, %.2f m; to 1/e: hips %.0f ms, camera across %.0f ms, up %.0f ms, its angle %.0f "
-                  "ms, lock-on range %.0f ms (%.0f steps a second); hit again after %.3f s, given %.3f; zoom %.1f steps in %.2f s",
+                  "ms, lock-on range %.0f ms (%.0f steps a second); hit again after %.3f s, given %.3f; zoom %.1f steps in %.2f s; aim: %.0f of the mouse's "
+                  "way turned it by %.2f degrees; the quickest flick %.1f",
                   n.slide_from, n.slide_time * 1000.0f, n.slide_way, n.hips.ms_and_forget(), n.side.ms_and_forget(), n.height.ms_and_forget(),
                   n.angle.ms_and_forget(), n.range.ms_and_forget(), n.range_time > 0 ? n.range_steps / n.range_time : 0, n.rehit_meant,
-                  n.rehit_given, n.zoom_steps, n.zoom_time);
+                  n.rehit_given, n.zoom_steps, n.zoom_time, n.aim_mouse, n.aim_turned * 57.29578f, n.flick);
     n.range_steps = 0;
     n.range_time = n.zoom_time = 0;
-    n.zoom_steps = 0;
+    n.zoom_steps = n.aim_mouse = n.aim_turned = n.flick = 0;
     return s + one;
 }
 
