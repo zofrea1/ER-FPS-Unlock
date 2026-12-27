@@ -25,6 +25,9 @@
 //           far again at 40. (The camera behind the player takes it as it is, right at any rate.)
 //   target  A flick of the mouse changes the target of the lock-on if it goes far enough in one frame: four times as fast a
 //           flick at 240.
+//   drain   An effect whose row in the game's data says "every 0 seconds" acts in every frame. Four Guardian Golems are weakened
+//           by one: 1% of their health in each frame of a second. 60% at 60 frames a second, and dead from 100 on. (Not mended
+//           below 60. Effects that only hand on another effect stay as they are: that one lasts for a single frame.)
 
 #include <algorithm>
 #include <cmath>

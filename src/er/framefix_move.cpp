@@ -18,7 +18,7 @@
 namespace framefix::move {
 namespace {
 
-enum Which { kSlide, kHips, kCamera, kLock, kRehit, kZoom, kAim, kTarget, kCount };
+enum Which { kSlide, kHips, kCamera, kLock, kRehit, kZoom, kAim, kTarget, kDrain, kCount };
 struct Fix {
     const char* name;
     const char* what;
@@ -33,7 +33,8 @@ Fix g_fix[kCount] = {{"slide", "What is left of a slide at the end of a slope ru
                      {"rehit", "Attacks that stay hit again after as long as at 60 frames a second"},
                      {"zoom", "The telescope and the aim zoom by the clock"},
                      {"aim", "The mouse aims and looks through the telescope as far as at 60 frames a second"},
-                     {"target", "A flick of the mouse changes the target as easily as at 60 frames a second"}};
+                     {"target", "A flick of the mouse changes the target as easily as at 60 frames a second"},
+                     {"drain", "Effects that take health in every frame take as much a second as at 60 frames"}};
 
 std::atomic<float> g_part{0.0f};
 std::atomic<float> g_step{kGameFrame};
@@ -94,6 +95,8 @@ struct Seen {
     double zoom_time = 0;
     float aim_mouse = 0, aim_turned = 0;
     float flick = 0;
+    uintptr_t drain = 0;  // the effect that acts in every frame, and what the last one did
+    int drain_id = 0, drain_times = 0;
 } g_seen;
 
 void see_slide(uintptr_t module, const float* v, float factor, float seconds) {
@@ -306,6 +309,34 @@ void on_mouse_target(core::Regs& r) {
     }
 }
 
+// ---------------------------------------------------------------- drain
+// 501ED0, in each frame of a character for each effect on it. Health, FP and stamina, by share and by points: what a row of
+// SpEffectParam takes each time that it acts; and the effect that it hands on then.
+constexpr uintptr_t kRowEvery = 0x0C, kRowTakes[] = {0x9C, 0xA0, 0xA4, 0xA8, 0xB0, 0xB4}, kRowHandsOn = 0x128;
+constexpr uintptr_t kEffectNext = 0x4C, kEffectState = 0x60, kEffectId = 0x68;
+constexpr uint8_t kActsNow = 4;
+void on_effect_wait(core::Regs& r) {
+    if (field<uint8_t>(r.rbx, kEffectState) != kActsNow) return;
+    const uintptr_t row = field<uintptr_t>(r.rbx, 0);
+    if (!row) return;
+    const float every = field<float>(row, kRowEvery), seconds = r.xmm6.f32[0], p = part(kDrain);
+    if (!(every >= 0.0f && every < kGameFrame && seconds > 0.0f) || field<int32_t>(row, kRowHandsOn) > 0) return;
+    bool takes = false;
+    for (const uintptr_t at : kRowTakes) takes |= (field<uint32_t>(row, at) & 0x7FFFFFFF) != 0;  // (0, and -0)
+    if (!takes) return;
+    if (FPSU_DIAGNOSTICS) {
+        const std::lock_guard<std::mutex> hold(g_seen_lock);
+        if (g_seen.drain != r.rbx || g_seen.drain_id != field<int32_t>(r.rbx, kEffectId)) g_seen.drain_times = 0;
+        g_seen.drain = r.rbx;
+        g_seen.drain_id = field<int32_t>(r.rbx, kEffectId);
+        ++g_seen.drain_times;
+    }
+    // As long as the character's own step is at 60: one far away is not updated in every frame, and gets the sum then.
+    if (!(p > 0.0f && p < 1.0f) || every >= seconds / p) return;
+    field<float>(r.rbx, kEffectNext) += seconds / p - every;
+    LOG_FIRST("[fps] Done: effect %d, which acts in every frame, waited for %.1f ms", field<int32_t>(r.rbx, kEffectId), seconds / p * 1000.0f);
+}
+
 void put_in(Which w, bool ok) {
     g_fix[w].in = ok;
     if (ok) return;
@@ -327,6 +358,7 @@ void early() {
     put_in(kZoom, addr::mid_hook(addr::kAimZoom, &on_aim_zoom) && addr::mid_hook(addr::kScopeZoom, &on_scope_zoom));
     put_in(kAim, addr::mid_hook(addr::kMouseAim, &on_mouse_aim) && addr::mid_hook(addr::kMouseScope, &on_mouse_scope));
     put_in(kTarget, addr::mid_hook(addr::kMouseTarget, &on_mouse_target));
+    put_in(kDrain, addr::mid_hook(addr::kEffectWait, &on_effect_wait));
 }
 
 void tick(float part, float step) {
@@ -354,19 +386,21 @@ void turn(const char* name, bool on) {
 std::string told_and_forgotten() {
     std::string s;
     for (const Fix& f : g_fix) s += std::string(" ") + f.name + (f.in ? f.on ? "=on" : "=off" : "=NOT-IN");
-    char one[512];
+    char one[768];
     const std::lock_guard<std::mutex> hold(g_seen_lock);
     Seen& n = g_seen;
     std::snprintf(one, sizeof(one),
                   "; the last slide ran out from %.2f m/s in %.0f ms, %.2f m; to 1/e: hips %.0f ms, camera across %.0f ms, up %.0f ms, its angle %.0f "
                   "ms, lock-on range %.0f ms (%.0f steps a second); hit again after %.3f s, given %.3f; zoom %.1f steps in %.2f s; aim: %.0f of the mouse's "
-                  "way turned it by %.2f degrees; the quickest flick %.1f",
+                  "way turned it by %.2f degrees; the quickest flick %.1f; effect %d acted %d times",
                   n.slide_from, n.slide_time * 1000.0f, n.slide_way, n.hips.ms_and_forget(), n.side.ms_and_forget(), n.height.ms_and_forget(),
                   n.angle.ms_and_forget(), n.range.ms_and_forget(), n.range_time > 0 ? n.range_steps / n.range_time : 0, n.rehit_meant,
-                  n.rehit_given, n.zoom_steps, n.zoom_time, n.aim_mouse, n.aim_turned * 57.29578f, n.flick);
+                  n.rehit_given, n.zoom_steps, n.zoom_time, n.aim_mouse, n.aim_turned * 57.29578f, n.flick, n.drain_id, n.drain_times);
     n.range_steps = 0;
     n.range_time = n.zoom_time = 0;
     n.zoom_steps = n.aim_mouse = n.aim_turned = n.flick = 0;
+    n.drain = 0;
+    n.drain_id = n.drain_times = 0;
     return s + one;
 }
 
