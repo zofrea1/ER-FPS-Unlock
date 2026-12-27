@@ -29,9 +29,11 @@ Elden Ring's speed is not tied to the frame rate: the game measures its steps it
 | A quick turn of the stick | It stops your run for a moment at 60, and no longer does at a higher rate. | A slower turn stops it too. Put right too. |
 | Hips and feet on stairs and slopes | The body follows the ground in half the time at 120. | Right by itself. |
 | The end of a slide down a slope | You come to rest sooner: after 4 cm at 240 in the place of 15. | You slide on for longer. Put right too. |
-| The camera following you, and its way to an area's own distance, height and angle | It is on you in half the time at 120. | It hangs back. Put right too. |
+| The camera following you, its way to an area's own distance, height and angle, and the one that stays behind when you fall to your death | It is on you in half the time at 120. | It hangs back. Put right too. |
 | The zoom of the telescope and of aiming | All the way in 0.08 seconds at 240 in the place of 0.33. | Slower. Put right too. |
 | The range of the lock-on | It goes over to a new area's range sooner. | Later. Put right too. |
+| Aiming a bow and looking through the telescope with the mouse | The same movement of your hand turns you half as far at 120, a quarter at 240. | Half as far again at 40. Put right too. |
+| A flick of the mouse to another target | It has to be faster: four times as fast at 240. | A slower one does. Put right too. |
 | **Enemies and combat** | | |
 | The barrels thrown by the Warhawks of Stormveil | Above about 70 they stay in the claws, and nothing is thrown. | They are thrown as at 60. |
 | The push on such a barrel in flight | Twice as strong at 120. | Two thirds as strong at 40. Put right too. |
@@ -39,6 +41,7 @@ Elden Ring's speed is not tied to the frame rate: the game measures its steps it
 | Enemies standing aside for each other, and how they turn (two places) | They wait half as long at 120, and turn more sharply. | They wait longer and turn wider. Put right too. |
 | Bodies going limp | In a quarter of a second at 120 in the place of half a second. | They take longer. Put right too. |
 | Attacks that stay and hit again | A few strike again a little sooner. | Much the same. |
+| Effects that take health in every frame, such as the one the scripts give to four Guardian Golems | They take more: by the numbers 60% of a golem's health at 60, and all of it from about 100. | Left as it is. |
 | The longer waits in the game's scripts, some 25, most of them in the Land of Shadow | Over in half the time at 120. | They take longer. Those of 30 frames and more are put right too. |
 | **Picture** | | |
 | Ribbons behind weapons, spells and shots | Half as long at 120, a quarter at 240. | Right by itself. |

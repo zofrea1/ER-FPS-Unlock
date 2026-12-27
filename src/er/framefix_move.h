@@ -12,13 +12,22 @@
 //           than 1/60 s a frame: 90% of it take 0.75 s at 60, 0.19 s at 240. Its way back is a little too quick as well. Below
 //           60 the game counts right down to 15.
 //   camera  It follows the player by a tenth of the way a frame, up and down by 3%, its distance by 40%; and the angle,
-//           the height and the distance that an area or a fight asks for come in by 5% a frame. All of it twice as fast at 120.
+//           the height and the distance that an area or a fight asks for come in by 5% a frame. Where it stays behind while the player
+//           falls to their death, it still goes a tenth of the way across a frame. All of it twice as fast at 120.
 //   lock    The same for the lock-on's three ranges in an area with ranges of its own, by a tenth.
 //   rehit   An attack that stays (breath, poison, a burning floor) leaves its target alone for a time and hits again on the
 //           frame after that. Where the time is no whole number of 1/60 s the hits came sooner: every 0.07 s is every 5th
 //           frame at 60, 12 hits a second, and 14 at 240.
 //   zoom    The telescope and the aim zoom by a step a frame for as long as the button is held: all the way in 0.33 s at 60, in
 //           0.08 s at 240. A single notch of the wheel is a whole step at any rate.
+//   aim     Aiming a bow and looking through the telescope take the mouse for a stick: how far it went in this frame, times a
+//           speed, times the frame's time. The same movement of the hand turns half as far at 120, a quarter at 240, and half as
+//           far again at 40. (The camera behind the player takes it as it is, right at any rate.)
+//   target  A flick of the mouse changes the target of the lock-on if it goes far enough in one frame: four times as fast a
+//           flick at 240.
+//   drain   An effect whose row in the game's data says "every 0 seconds" acts in every frame. Four Guardian Golems are weakened
+//           by one: 1% of their health in each frame of a second. 60% at 60 frames a second, and dead from 100 on. (Not mended
+//           below 60. Effects that only hand on another effect stay as they are: that one lasts for a single frame.)
 
 #include <algorithm>
 #include <cmath>
@@ -56,6 +65,35 @@ public:
 
 private:
     bool held_ = false;
+};
+
+// What came in within the last sixtieth of a second, whatever the frames: as much as one of the game's own frames would get.
+// (Not one frame's, made larger: a mouse that reports 125 times a second has nothing at all to say in every other frame at 240.)
+class Lately {
+public:
+    void clear() { count_ = 0; }
+    // This frame's way and time in, the last sixtieth's way out.
+    void add(float& x, float& y, float seconds) {
+        for (int i = (std::min)(count_, kFrames - 1); i > 0; --i) frames_[i] = frames_[i - 1];
+        frames_[0] = {x, y, seconds};
+        count_ = (std::min)(count_ + 1, kFrames);
+        x = y = 0.0f;
+        float left = 1.0f / 60.0f;
+        for (int i = 0; i < count_ && left > 0.0001f; ++i) {
+            const Frame& f = frames_[i];
+            const float part = f.seconds > left ? left / f.seconds : 1.0f;
+            x += f.x * part;
+            y += f.y * part;
+            left -= f.seconds;
+        }
+    }
+
+private:
+    static constexpr int kFrames = 32;
+    struct Frame {
+        float x, y, seconds;
+    } frames_[kFrames] = {};
+    int count_ = 0;
 };
 
 }  // namespace framefix::move
