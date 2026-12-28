@@ -20,7 +20,7 @@
 namespace framefix::look {
 namespace {
 
-enum Which { kGauges, kRunes, kTrails, kSway, kWind, kWaves, kPlayed, kCount };
+enum Which { kGauges, kRunes, kTrails, kSway, kWind, kWaves, kPlayed, kAsleep, kCount };
 struct Fix {
     const char* name;
     const char* what;
@@ -34,7 +34,8 @@ Fix g_fix[kCount] = {{"gauges", "The gauges' bars move by as many points a secon
                      {"sway", "Swaying effects turn 60 times a second at most, not once a frame"},
                      {"wind", "Plants turn with the wind of an effect by the clock"},
                      {"waves", "The rings on water run by the clock"},
-                     {"played", "The time played counts as at 60 frames a second"}};
+                     {"played", "The time played counts as at 60 frames a second"},
+                     {"asleep", "Loose things come to rest after as long as at 60 frames a second"}};
 
 std::atomic<float> g_part{0.0f};
 std::atomic<int> g_beats{1};  // how many of the game's own frames begin with this one: 0, 1 or, below 60, more
@@ -48,7 +49,7 @@ int beats(Which w) { return part(w) > 0 ? g_beats.load(std::memory_order_relaxed
 
 // Diagnostics.
 struct Seen {
-    std::atomic<int> trail_points{0}, sway_counts{0}, winds{0};
+    std::atomic<int> trail_points{0}, sway_counts{0}, winds{0}, rest_asked{0}, rest_let_be{0};
     std::atomic<double> trail_time{0}, sway_time{0}, wave_frames{0}, wave_time{0};
     struct Count {  // the last way of a number from its beginning to its end
         uintptr_t who = 0;
@@ -202,6 +203,20 @@ void on_time_played(core::Regs& r) {
     LOG_FIRST("[fps] Done: the time played got %d ms for a frame of %.2f ms", static_cast<int>(r.rax), seconds * 1000);
 }
 
+// ---------------------------------------------------------------- loose things that come to rest
+// Havok lets a loose body (a dead enemy, a barrel, a splinter) sleep when it has gone less than 5 cm, and turned less than 9
+// degrees, in each of four spans of 16, 32, 64 and 128 STEPS of the world, one a frame: after 4 s at 60 frames a second, after 1 s
+// at 240 (a body that only trembles: after the first span). What creeps down a slope at 5 cm a second is awake at 60, for it
+// goes 11 cm in the last span; at 240 those are 3, and it stops on the spot. So Havok is asked 60 times a second at most;
+// between two of those the body stays awake, and what it remembers of its way is left alone. On Havok's threads.
+int (*g_may_sleep)(void* memory, const float* body, const void* limits, const float* turned) = nullptr;
+int hk_may_sleep(void* memory, const float* body, const void* limits, const float* turned) {
+    if (FPSU_DIAGNOSTICS) g_seen.rest_asked.fetch_add(1, std::memory_order_relaxed);
+    if (beats(kAsleep) > 0) return g_may_sleep(memory, body, limits, turned);
+    if (FPSU_DIAGNOSTICS) g_seen.rest_let_be.fetch_add(1, std::memory_order_relaxed);
+    return 0;
+}
+
 void put_in(Which w, bool ok) {
     g_fix[w].in = ok;
     if (ok) return;
@@ -222,6 +237,8 @@ void early() {
     put_in(kWind, addr::mid_hook(addr::kWindTurn, &on_wind_turn));
     put_in(kWaves, addr::mid_hook(addr::kWaveDamp, &on_wave_damp) && addr::mid_hook(addr::kWaveStep, &on_wave_step));
     put_in(kPlayed, addr::mid_hook(addr::kTimePlayed, &on_time_played));
+    g_may_sleep = reinterpret_cast<decltype(g_may_sleep)>(addr::detour(addr::kMaySleep, reinterpret_cast<void*>(&hk_may_sleep)));
+    put_in(kAsleep, g_may_sleep != nullptr);
 }
 
 void tick(float part, double clock, float step, bool faster) {
@@ -253,12 +270,13 @@ void turn(const char* name, bool on) {
 std::string told_and_forgotten() {
     std::string s;
     for (const Fix& f : g_fix) s += std::string(" ") + f.name + (f.in ? f.on ? "=on" : "=off" : "=NOT-IN");
-    char one[320];
+    char one[400];
     const double trails = g_seen.trail_time.exchange(0), sways = g_seen.sway_time.exchange(0), waves = g_seen.wave_frames.exchange(0);
     std::snprintf(one, sizeof(one), "; the last gauge fell %d points in %.2f s, the last runes counted: %d in %.2f s; trails: %.1f points a second; "
-                  "sway: %.1f counts a second; %d plants' frames in an effect's wind; waves: %.2f s a second", g_seen.gauge.points, g_seen.gauge.took,
+                  "sway: %.1f counts a second; %d plants' frames in an effect's wind; waves: %.2f s a second; may a body sleep: asked %d times, let be %d", g_seen.gauge.points, g_seen.gauge.took,
                   g_seen.runes.points, g_seen.runes.took, trails > 0 ? g_seen.trail_points.load() / trails : 0,
-                  sways > 0 ? g_seen.sway_counts.load() / sways : 0, g_seen.winds.exchange(0), waves > 0 ? g_seen.wave_time.exchange(0) / waves : 0);
+                  sways > 0 ? g_seen.sway_counts.load() / sways : 0, g_seen.winds.exchange(0), waves > 0 ? g_seen.wave_time.exchange(0) / waves : 0,
+                  g_seen.rest_asked.exchange(0), g_seen.rest_let_be.exchange(0));
     g_seen.trail_points = g_seen.sway_counts = 0;
     return s + one;
 }

@@ -19,6 +19,8 @@
 //           fast as at 60 and are gone in a quarter of the time, at 30 they creep.
 //   played  The time played, in the menu and in the save: each frame's whole milliseconds, the rest is lost. A second has 960 of them
 //           at 60, 120 and 240 frames, 864 at 144, 720 at 360. (Below 60 it is right to some 3% and left alone.)
+//   asleep  A loose body is laid to rest when it has gone less than 5 cm in each of four spans of 16 to 128 frames: after 4 s at
+//           60, after 1 s at 240, where even one that creeps at 5 cm a second stops. (Below 60 it is later: left alone.)
 
 #include <string>
 

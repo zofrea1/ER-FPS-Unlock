@@ -50,6 +50,7 @@ Elden Ring's speed is not tied to the frame rate: the game measures its steps it
 | Ribbons behind weapons, spells and shots | Half as long at 120, a quarter at 240. | Right by itself. |
 | Swaying effects such as sparks, embers and leaves | They change their way more often. | Less often. Put right too. |
 | Rings on water | They run twice as fast at 120. | Slower. Put right too. |
+| Loose things, such as a dead body on a gentle slope | Laid to rest after a second at 240 in the place of four, though they still creep. | After a longer time. Left as it is. |
 | Plants in the wind of an effect | They turn with it sooner. | Later. Put right too. |
 | Small gauges, such as stamina and FP: the part behind a loss | It falls faster: in half the time at 120. | A little faster. Put right too. |
 | The rune counter | It counts in half the time at 120. | Slower. Put right too. |
