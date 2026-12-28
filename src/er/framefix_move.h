@@ -8,6 +8,10 @@
 //
 //   slide   Where a slope ends, what is left of the slide is multiplied by 0.65 a frame until it is under 0.1 m/s: from 5 m/s
 //           0.15 s and 0.15 m at 60 frames a second, a quarter of that at 240.
+//   rest    A body that has come less than 0.35 mm in each of two frames is at rest, and its slide begins anew from nothing. On
+//           a slope of 50 degrees, from where on all slide, the first frame's way is 6.4 mm at 60, 0.40 at 240 and 0.33 at 265:
+//           from 258 frames a second on (295 on the steepest) one that has come to a stop there never begins to slide. So it is
+//           asked after each 1/60 s, for the way since then: a body may tremble as much as at 60, and is at rest as late.
 //   hips    A body stands lower or higher for its feet on stairs and slopes. The way there goes by the time, but by no less
 //           than 1/60 s a frame: 90% of it take 0.75 s at 60, 0.19 s at 240. Its way back is a little too quick as well. Below
 //           60 the game counts right down to 15.
@@ -41,7 +45,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <string>
+#include <unordered_map>
 
 namespace framefix::move {
 
@@ -73,6 +79,29 @@ inline float whole_frames(float seconds, float step) {
     if (meant - seconds < 0.0005f) return seconds;  // (also one of next to nothing)
     return (std::max)(meant - (meant < 0.09f ? 0.49f : 0.01f) * step, 0.001f);  // (above 0: at least one frame; 0.01: the sums are not exact)
 }
+
+// Has a sixtieth of a second become full in this step, which ends at `clock`? Every such line lies in one step, however long each is.
+inline bool full_frame(double clock, float seconds) { return std::floor(clock * 60.0) != std::floor((clock - seconds) * 60.0); }
+
+// Where the bodies that slide, or would like to, were at the last such line.
+class RestPlaces {
+public:
+    // The square of the way since then. (Not known: far enough for one that moves, as a body that has only begun to.)
+    float way(uintptr_t who, const float (&now)[3]) {
+        if (places_.size() > 512) places_.clear();
+        const auto [at, first] = places_.try_emplace(who);
+        Place& then = at->second;
+        const float x = now[0] - then.x, y = now[1] - then.y, z = now[2] - then.z;
+        then = {now[0], now[1], now[2]};
+        return first ? 1.0f : x * x + y * y + z * z;
+    }
+
+private:
+    struct Place {
+        float x = 0, y = 0, z = 0;
+    };
+    std::unordered_map<uintptr_t, Place> places_;
+};
 
 // A step a frame while a button is held: the first at once, the others by the time. The wheel is held for one frame a notch.
 class Held {

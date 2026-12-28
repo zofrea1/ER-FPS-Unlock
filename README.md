@@ -29,6 +29,7 @@ Elden Ring's speed is not tied to the frame rate: the game measures its steps it
 | A quick turn of the stick | It stops your run for a moment at 60, and no longer does at a higher rate. | A slower turn stops it too. Put right too. |
 | Hips and feet on stairs and slopes | The body follows the ground in half the time at 120. | Right by itself. |
 | The end of a slide down a slope | You come to rest sooner: after 4 cm at 240 in the place of 15. | You slide on for longer. Put right too. |
+| The beginning of a slide | Above 258, a body that has come to a stop on a slope too steep to stand on stays there, and only creeps down it. | Right by itself. |
 | The camera following you, its way to an area's own distance, height and angle, and the one that stays behind when you fall to your death | It is on you in half the time at 120. | It hangs back. Put right too. |
 | The zoom of the telescope and of aiming | All the way in 0.08 seconds at 240 in the place of 0.33. | Slower. Put right too. |
 | The range of the lock-on | It goes over to a new area's range sooner. | Later. Put right too. |

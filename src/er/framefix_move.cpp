@@ -18,7 +18,7 @@
 namespace framefix::move {
 namespace {
 
-enum Which { kSlide, kHips, kCamera, kLock, kRehit, kZoom, kAim, kTarget, kDrain, kFar, kCount };
+enum Which { kSlide, kRest, kHips, kCamera, kLock, kRehit, kZoom, kAim, kTarget, kDrain, kFar, kCount };
 struct Fix {
     const char* name;
     const char* what;
@@ -27,6 +27,7 @@ struct Fix {
     std::string why;
 };
 Fix g_fix[kCount] = {{"slide", "What is left of a slide at the end of a slope runs out by the clock"},
+                     {"rest", "A body on a steep slope begins to slide as at 60 frames a second"},
                      {"hips", "The body follows its feet by the clock above 60 frames a second"},
                      {"camera", "The camera follows the player, and an area's values, by the clock"},
                      {"lock", "The lock-on's ranges go to an area's own by the clock"},
@@ -40,6 +41,7 @@ Fix g_fix[kCount] = {{"slide", "What is left of a slide at the end of a slope ru
 std::atomic<float> g_part{0.0f};
 std::atomic<float> g_step{kGameFrame};
 std::atomic<unsigned> g_frames{0};
+std::atomic<double> g_clock{0.0};  // the frames' time so far
 
 // How much of one of the game's own frames this one is; 0: hands off, the game's own number holds.
 float part(Which w) { return g_fix[w].on.load(std::memory_order_relaxed) ? g_part.load(std::memory_order_relaxed) : 0.0f; }
@@ -89,6 +91,8 @@ struct Seen {
     uintptr_t slider = 0;  // the one whose slide runs out, and the last that has
     float speed = 0, from = 0, time = 0, way = 0;
     float slide_from = 0, slide_time = 0, slide_way = 0;
+    int rest_asked = 0, rest_yes = 0;  // our player's body: how often it was asked, and at rest
+    float rest_most = 0, rest_slide = 0;  // the longest way of one that has not slid, m; how fast it slides
     Chase hips, side, height, angle, range;
     int range_steps = 0;
     double range_time = 0;
@@ -131,12 +135,58 @@ bool ours(uintptr_t ctrl) {
            who == me;
 }
 
+// Its body's physics module.
+bool our_body(uintptr_t module) {
+    uintptr_t man = 0, me = 0, parts = 0, body = 0;
+    return core::read(core::va(addr::kWorldChrMan), &man) && man && core::read(man + 0x1E508, &me) && me && core::read(me + 0x190, &parts) &&
+           parts && core::read(parts + 0x68, &body) && body == module;
+}
+
 // ---------------------------------------------------------------- slide
 // 472B90, in each frame of a character: no slope under it (any more). xmm2 = 0.65, by which the speed is multiplied.
 void on_slide(core::Regs& r) {
     const float seconds = r.xmm8.f32[0], p = part_of(kSlide, seconds);
     if (p > 0.0f) r.xmm2.f32[0] = kept(r.xmm2.f32[0], p);
     if (FPSU_DIAGNOSTICS) see_slide(r.rcx, reinterpret_cast<const float*>(r.rcx), r.xmm2.f32[0], seconds);
+}
+
+// ---------------------------------------------------------------- rest
+// 467360, in each step of a character, before its slide's. rdi: its physics module; xmm2: the square of its way in the last step,
+// which is held against 1.19e-7 now. Twice in a row under it, and the slide's speed is 0 again.
+constexpr uintptr_t kPlace = 0x70, kAtRest = 0x140, kSlideSpeed = 0x260;
+constexpr uint32_t kRestAsked = 0x32;  // from the hook to the end of it
+void see_rest(const core::Regs& r, float way, bool asked);
+void on_rest(core::Regs& r) {
+    const float seconds = field<float>(r.rsi, 8), p = part_of(kRest, seconds), *v = &field<float>(r.rdi, kSlideSpeed);
+    // (Without any speed there is nothing to take, and the game's own test does no harm. So stand all but a few.)
+    if (!(p > 0.0f && p < 1.0f) || (v[0] == 0.0f && v[1] == 0.0f && v[2] == 0.0f)) {
+        if (FPSU_DIAGNOSTICS) see_rest(r, r.xmm2.f32[0], true);
+        return;
+    }
+    const bool now = full_frame(g_clock.load(std::memory_order_relaxed), seconds);
+    if (now) {
+        static std::mutex lock;  // (characters are updated on several threads)
+        static RestPlaces places;
+        const float(&place)[3] = *reinterpret_cast<const float(*)[3]>(r.rdi + kPlace);
+        const std::lock_guard<std::mutex> hold(lock);
+        r.xmm2.f32[0] = places.way(r.rdi, place);
+    } else {
+        core::jump_rva(r, addr::kRestTest.rva + kRestAsked);
+    }
+    if (FPSU_DIAGNOSTICS) see_rest(r, r.xmm2.f32[0], now);
+}
+
+void see_rest(const core::Regs& r, float way, bool asked) {
+    if (!our_body(r.rdi)) return;
+    const float* const v = &field<float>(r.rdi, kSlideSpeed);
+    const float speed = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    const std::lock_guard<std::mutex> hold(g_seen_lock);
+    Seen& s = g_seen;
+    s.rest_slide = speed;
+    if (!asked) return;
+    ++s.rest_asked;
+    if (way < 1.1920929e-7f) ++s.rest_yes;
+    if (way < 1e-4f && speed < 0.5f) s.rest_most = (std::max)(s.rest_most, std::sqrt(way));
 }
 
 // ---------------------------------------------------------------- hips
@@ -400,6 +450,7 @@ bool far_turn(float seconds, float off) {
 
 void early() {
     put_in(kSlide, addr::mid_hook(addr::kSlideKeep, &on_slide));
+    put_in(kRest, addr::mid_hook(addr::kRestTest, &on_rest));
     put_in(kHips, addr::mid_hook(addr::kHipsGo, &on_hips_go) && addr::mid_hook(addr::kFootGo, &on_foot_go) &&
                       addr::mid_hook(addr::kHipsBack, &on_hips_back));
     put_in(kCamera, addr::mid_hook(addr::kCamFollow, &on_cam_follow) && addr::mid_hook(addr::kCamDistance, &on_cam_distance) &&
@@ -417,6 +468,7 @@ void early() {
 void tick(float part, float step) {
     g_step.store(step, std::memory_order_relaxed);
     g_part.store(part, std::memory_order_relaxed);
+    g_clock.store(g_clock.load(std::memory_order_relaxed) + step, std::memory_order_relaxed);
     g_frames.fetch_add(1, std::memory_order_relaxed);
 }
 
@@ -439,18 +491,21 @@ void turn(const char* name, bool on) {
 std::string told_and_forgotten() {
     std::string s;
     for (const Fix& f : g_fix) s += std::string(" ") + f.name + (f.in ? f.on ? "=on" : "=off" : "=NOT-IN");
-    char one[768];
+    char one[1024];
     const std::lock_guard<std::mutex> hold(g_seen_lock);
     Seen& n = g_seen;
     std::snprintf(one, sizeof(one),
-                  "; the last slide ran out from %.2f m/s in %.0f ms, %.2f m; to 1/e: hips %.0f ms, camera across %.0f ms, up %.0f ms, its angle %.0f "
+                  "; the last slide ran out from %.2f m/s in %.0f ms, %.2f m; our body slides with %.2f m/s, was at rest %d of %d times, and came up to "
+                  "%.4f mm from one time to the next while it stood; to 1/e: hips %.0f ms, camera across %.0f ms, up %.0f ms, its angle %.0f "
                   "ms, lock-on range %.0f ms (%.0f steps a second); hit again after %.3f s, given %.3f; zoom %.1f steps in %.2f s; aim: %.0f of the mouse's "
                   "way turned it by %.2f degrees; the quickest flick %.1f; effect %d acted %d times; %d turns of far enemies, %.3f s each",
-                  n.slide_from, n.slide_time * 1000.0f, n.slide_way, n.hips.ms_and_forget(), n.side.ms_and_forget(), n.height.ms_and_forget(),
+                  n.slide_from, n.slide_time * 1000.0f, n.slide_way, n.rest_slide, n.rest_yes, n.rest_asked,
+                  n.rest_most * 1000.0f, n.hips.ms_and_forget(), n.side.ms_and_forget(), n.height.ms_and_forget(),
                   n.angle.ms_and_forget(), n.range.ms_and_forget(), n.range_time > 0 ? n.range_steps / n.range_time : 0, n.rehit_meant,
                   n.rehit_given, n.zoom_steps, n.zoom_time, n.aim_mouse, n.aim_turned * 57.29578f, n.flick, n.drain_id, n.drain_times,
                   n.far_turns, n.far_turns ? n.far_time / n.far_turns : 0.0);
-    n.range_steps = 0;
+    n.rest_asked = n.rest_yes = n.range_steps = 0;
+    n.rest_most = 0;
     n.range_time = n.zoom_time = 0;
     n.zoom_steps = n.aim_mouse = n.aim_turned = n.flick = 0;
     n.drain = 0;
