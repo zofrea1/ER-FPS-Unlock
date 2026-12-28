@@ -51,6 +51,7 @@ Elden Ring's speed is not tied to the frame rate: the game measures its steps it
 | Plants in the wind of an effect | They turn with it sooner. | Later. Put right too. |
 | Small gauges, such as stamina and FP: the part behind a loss | It falls faster: in half the time at 120. | A little faster. Put right too. |
 | The rune counter | It counts in half the time at 120. | Slower. Put right too. |
+| The time played, in the menu and in the save | It counts less: a tenth less at 144, a quarter at 360. The same at 120 and 240. | Left as it is. |
 
 **A crash in fights with human opponents, such as invaders, is mended.** The memory of the enemies' scripts is cleaned twice a second. An opponent who fights like a player sometimes fills it with every frame for a moment, and from about 115 frames a second it could run full before the next cleaning. The game then closed without a message. It is now cleaned after as many frames as at 60.
 
