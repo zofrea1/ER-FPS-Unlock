@@ -63,13 +63,14 @@ bool far_turn(float seconds, float off = 0.001f);
 inline float kept(float factor, float part) { return factor > 0.0f && factor < 1.0f ? std::pow(factor, part) : factor; }
 inline float share_of(float share, float part) { return share > 0.0f && share < 1.0f ? 1.0f - std::pow(1.0f - share, part) : share; }
 
-// A time that ends on a frame, as long as the game's own frames make it. It ends on the first frame of ours, `step` long, that is
-// not before that: most attacks that stay last a whole number of these times, and any less gives them one hit more than at 60 (at
-// 144, 43 frames for 0.3 s: 11 hits in 3 s, not 10). Short times end on the nearest frame: a whole one is a sixth of 0.083 s at 75
-// frames a second, and over so many hits that costs more than one.
+// The time after which an attack that stays hits the same one again: the time to give for as many hits as at 60. Most are whole
+// frames of 60 and stay the game's own: they end on the first frame that is not before 60's, and one as long as the shot itself
+// lives (0.1 s both) must never end before the shot, or what is to hit once hits twice. One that is no whole number of frames ends
+// as long after it as 60 frames a second make it: a short one on the frame nearest to that (a whole frame is a sixth of 0.083 s at
+// 75), a long one on the first not before it (any less, and a cloud of ten such times hits an eleventh time).
 inline float whole_frames(float seconds, float step) {
-    if (!(seconds > 0.0f)) return seconds;
-    const float meant = (std::max)(std::ceil(seconds * 60.0f - 0.01f), 1.0f) / 60.0f;
+    const float meant = std::ceil(seconds * 60.0f - 0.01f) / 60.0f;
+    if (meant - seconds < 0.0005f) return seconds;  // (also one of next to nothing)
     return (std::max)(meant - (meant < 0.09f ? 0.49f : 0.01f) * step, 0.001f);  // (above 0: at least one frame; 0.01: the sums are not exact)
 }
 

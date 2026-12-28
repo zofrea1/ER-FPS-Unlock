@@ -141,16 +141,39 @@ void rounding() {
             for (float left = move::whole_frames(life, step); left > 0; left -= step) ++frames;
             const double off = frames * step - meant;
             const std::string name = "hits again after " + std::to_string(life) + " s at " + std::to_string(fps);
-            if (meant < 0.09) {
+            if (meant < 0.09 && meant - life > 0.0005) {
                 check(std::fabs(off) <= step * 0.52, name, "half a frame off at most", off / step);
             } else {
-                check(off >= -0.02 * step && off <= step, name, "not sooner than at 60, and a frame later at most", off / step);
+                check(off >= -0.02 * step && off <= step * 1.02, name, "not sooner than at 60, and a frame later at most", off / step);
                 // What lasts ten of these times hits as often as at 60, or once less: never once more.
                 const double hits = std::ceil((10 * meant - 0.0001) / (frames * step));
-                check(hits == 10 || hits == 9 || fps < 60, name, "ten of these times: ten hits", hits);
+                check(hits == 10 || hits == 9 || fps < 60 || meant < 0.09, name, "ten of these times: ten hits", hits);
                 check(hits <= 10, name, "ten of these times: never an eleventh hit", hits);
             }
             worst = (std::max)(worst, std::fabs(off) / meant);
+        }
+    }
+    // A shot that lives as long as its time hits once, whatever its frames are (many are 0.1 and 0.1 s, 5 and 5 s).
+    std::mt19937 dice(3);
+    for (const float life : {0.05f, 0.1f, 0.2f, 0.3f, 0.5f, 1.0f, 5.0f}) {
+        for (const int fps : {60, 66, 72, 75, 90, 100, 120, 144, 165, 240}) {
+            for (int run = 0; run < 20; ++run) {
+                float lives = life, left = 0;
+                int hits = 0;
+                for (bool first = true;; first = false) {
+                    const float step = static_cast<float>(std::uniform_real_distribution<double>(0.996, 1.004)(dice) / fps);
+                    if (!first) {
+                        lives -= step;
+                        left -= step;
+                        if (lives <= 0) break;
+                    }
+                    if (left <= 0) {
+                        ++hits;
+                        left = move::whole_frames(life, step);
+                    }
+                }
+                check(hits == 1, "a shot that lives " + std::to_string(life) + " s, as long as its time, at " + std::to_string(fps), "one hit", hits);
+            }
         }
     }
     // Short times in the longest steps there are: always a time (the game takes 0 for "over", 51D70D), and one frame at least.
