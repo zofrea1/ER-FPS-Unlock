@@ -26,8 +26,8 @@
 //   dodge   In a roll, and from the moment that something throws the player down until long after, nothing can hit them. That is an
 //           event of the animation, from one time to another, and it lasts until the end of the first frame that begins after it:
 //           one to two frames longer than written, 25 ms at 60 frames a second and 6 at 240 on the average. So a roll's 0.433 s
-//           are 0.458 at 60 and 0.440 at 240. It lasts as long as at 60 now, for every player, a friend or an invader in this
-//           game too. It is asked of the animation that plays: nothing is left of it in the next one, as at 60.
+//           are 0.458 at 60 and 0.440 at 240. It holds a frame of 60 less this one longer now, 0.452 at 240, never less than
+//           60's shortest nor more than its longest, for every player, a friend or an invader in this game too. It is asked of the animation that plays: nothing is left of it in the next one, as at 60.
 //   zoom    The telescope and the aim zoom by a step a frame for as long as the button is held: all the way in 0.33 s at 60, in
 //           0.08 s at 240. A single notch of the wheel is a whole step at any rate.
 //   aim     Aiming a bow and looking through the telescope take the mouse for a stick: how far it went in this frame, times a
@@ -87,11 +87,13 @@ inline float whole_frames(float seconds, float step) {
 
 // An animation came from `before` to `now` in this frame, `part` of one of the game's own. An event holds in the frames that begin
 // before its end, so until one to two frames after it, by where the frames happen to lie. What the game's test is to be given for
-// `before`, so that it holds as long as at 60 on the average, and never for less than at 60's shortest or more than at its longest.
+// `before`: it holds a frame of 60 less this one longer. On the mean it then ends half of that before 60's end by the animation's
+// clock, and lasts half of it longer than at 60 from the first protected frame: between the two, and inside what 60 gives. Seen in
+// the game, a roll's 0.433 s from its first protected frame: at 60 0.433 or 0.450, at 240 0.435 by the game alone, 0.446 to 0.450 so.
 // (The first frame of an animation, and one that begins anew, have nothing before them.)
 inline float begun_as_at_60(float before, float now, float part) {
     const float way = now - before;
-    return part > 0.0f && part < 1.0f && before > 0.0f && way > 0.0f ? before - 1.5f * (way / part - way) : before;
+    return part > 0.0f && part < 1.0f && before > 0.0f && way > 0.0f ? before - (way / part - way) : before;
 }
 
 // Has a sixtieth of a second become full in this step, which ends at `clock`? Every such line lies in one step, however long each is.

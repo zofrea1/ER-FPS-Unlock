@@ -2,7 +2,7 @@
 // Copyright (C) 2026 zofrea1. Elden Ring FPS Unlock; see LICENSE and NOTICE.md.
 //
 // The offline test of `dodge` (src/er/framefix_move.h): a roll or a fall can be hit again at every rate as long after the end written
-// in the animation as at 60, on the average, and always within 60's own shortest and longest; nothing goes over into the next one. The
+// in the animation as at 60 less half of what its frame is longer, on the average, and always within 60's own shortest and longest; nothing goes over into the next one. The
 // animation's clock and the test of its events are the game's (1464480, 1B2D50, 26523D0), in floats.
 #include "../src/er/framefix_move.h"
 
@@ -79,8 +79,10 @@ int main() {
         char name[128];
         for (const double fps : {75.0, 90.0, 120.0, 144.0, 165.0, 180.0, 240.0, 300.0, 360.0}) {
             const double without = mean(fps, end, false, &least, &most), with = mean(fps, end, true, &least, &most);
-            std::snprintf(name, sizeof(name), "%g/30 at %g: as long as at 60 (%.4f)", thirtieths, fps, at60);
-            check(std::fabs(with - at60) < 0.5 / fps + 0.0015, name, with);
+            // (By the animation's clock, which this is: half of what a frame of 60 is longer before 60's end.)
+            const double meant = at60 - 0.5 * (1.0 / 60.0 - 1.0 / fps);
+            std::snprintf(name, sizeof(name), "%g/30 at %g: as at 60, less half the difference (%.4f)", thirtieths, fps, meant);
+            check(std::fabs(with - meant) < 0.5 / fps + 0.0015, name, with);
             // Never less than 60's shortest, nor more than its longest.
             check(least > end + 1.0 / 60.0 - 0.0005 && most < end + 2.0 / 60.0 + 0.0005, std::string(name) + ", within 60's own", least);
             if (thirtieths == 13 || thirtieths == 81)
@@ -99,7 +101,7 @@ int main() {
             const Way w = play(fps, end, speed, true, 0.3, dice);
             const double over = w.open - end / speed;
             std::snprintf(name, sizeof(name), "%g/30 at %g, uneven, speed %.2f", thirtieths, fps, speed);
-            check(over > 1.0 / 60.0 && over < 1.5 / 60.0 + 0.95 / fps, name, over);  // (1.5 of 60's, and this frame less half the one before it)
+            check(over > 1.0 / 60.0 && over < 1.0 / 60.0 + 1.3 / fps, name, over);  // (a frame of 60, and this uneven one at most)
             check(!w.hole, std::string(name) + ", no hole", over);
         }
     }
