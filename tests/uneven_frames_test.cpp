@@ -95,7 +95,7 @@ Sums run(const Case& c, double long_time) {
         rehit -= step;
         if (rehit <= 0.0000001) {
             ++s.hits;
-            rehit = part > 0 ? move::whole_frames(0.07f, step) : 0.07f;
+            rehit = part > 0 ? move::whole_frames(0.07f, step, move::turn_of(s.hits)) : 0.07f;
         }
         // An effect of every frame (501ED0): it acts when its time is up, and the mend makes that a frame of the game's.
         drain -= step;
@@ -124,38 +124,90 @@ void test(const Case& c) {
         near_to("a trail's points", s.points, due);
         near_to("an effect of every frame", s.drains, due);
     }
-    check(std::fabs(s.hits / (s.time * 12.0) - 1.0) <= 0.17, c.name, "hits of an attack that stays, 12 a second", s.hits / s.time);
+    check(std::fabs(s.hits / (s.time * 12.0) - 1.0) <= 0.03, c.name, "hits of an attack that stays, 12 a second", s.hits / s.time);
     std::printf("%-34s shares %.3f beats %.3f gauge %.3f ways %.3f waves %.3f zoom %.3f parry %.3f trail %.3f drain %.3f, hits %.1f/s, "
                 "%4.1f s by the game itself, %d switches\n", c.name.c_str(), s.parts / due, s.beats / due, s.gauge / due / 7, s.ways / due,
                 s.waves / due, s.zoom / due, s.parries / due, s.points / due, s.drains / due, s.hits / s.time, s.hands_off, s.switches);
 }
 
-// An attack that stays, at a steady rate: how far its hits are from the game's at 60, in the worst case of these rates.
+// The game's step at a rate, when the frames end up to a millisecond beside their time.
+class Steps {
+public:
+    explicit Steps(int fps, unsigned seed = 3) : dice_(seed), frame_(1.0 / fps) {}
+    float next() {
+        const double off = std::normal_distribution<double>(0, 0.0003)(dice_), frame = frame_ + off - off_;
+        off_ = off;
+        return static_cast<float>(flipper_.step(frame, 1));
+    }
+
+private:
+    std::mt19937 dice_;
+    Flipper flipper_;
+    double frame_, off_ = 0;
+};
+
+// An attack that stays, at a steady rate: the time between two of its hits on the mean, against the game's at 60.
+double between_hits(float life, int fps, int hits) {
+    Steps steps(fps);
+    double time = 0;
+    for (int hit = 0; hit < hits; ++hit) {
+        float left = 0;
+        for (bool first = true; first || left > 0; first = false) {
+            const float step = steps.next();
+            left = first ? move::whole_frames(life, step, move::turn_of(hit)) - step : left - step;
+            time += step;
+        }
+    }
+    return time / hits;
+}
+// The hits of a cloud that lives so long, the mean of many.
+double hits_of_cloud(float life, float again, int fps, bool mended) {
+    int hits = 0;
+    for (int run = 0; run < 100; ++run) {
+        Steps steps(fps, run);
+        float lives = life, left = 0;
+        while (lives > 0) {
+            const float step = steps.next();
+            if (left <= 0) ++hits, left = mended ? move::whole_frames(again, step, move::turn_of(hits)) : again;
+            left -= step;
+            lives -= step;
+        }
+    }
+    return hits / 100.0;
+}
 void rounding() {
     double worst = 0;
     for (const float life : {0.05f, 0.06f, 0.07f, 0.1f, 0.15f, 0.16f, 0.2f, 0.21f, 0.25f, 0.3f, 0.35f, 0.4f, 0.5f, 1.0f}) {
         const double meant = std::ceil(life * 60.0 - 0.01) / 60.0;
-        for (int fps = 40; fps <= 300; ++fps) {
-            const float step = 1.0f / fps;
-            int frames = 0;
-            for (float left = move::whole_frames(life, step); left > 0; left -= step) ++frames;
-            const double off = frames * step - meant;
+        const bool whole = meant - life < 0.0005;
+        for (int fps = 30; fps <= 300; ++fps) {
+            const double off = between_hits(life, fps, 400) - meant, step = 1.0 / fps;
             const std::string name = "hits again after " + std::to_string(life) + " s at " + std::to_string(fps);
-            if (meant < 0.09 && meant - life > 0.0005) {
-                check(std::fabs(off) <= step * 0.52, name, "half a frame off at most", off / step);
-            } else {
+            if (whole) {  // the game's own: never sooner, and a frame later at most
                 check(off >= -0.02 * step && off <= step * 1.02, name, "not sooner than at 60, and a frame later at most", off / step);
-                // What lasts ten of these times hits as often as at 60, or once less: never once more.
-                const double hits = std::ceil((10 * meant - 0.0001) / (frames * step));
-                check(hits == 10 || hits == 9 || fps < 60 || meant < 0.09, name, "ten of these times: ten hits", hits);
-                check(hits <= 10, name, "ten of these times: never an eleventh hit", hits);
+                continue;
             }
-            worst = (std::max)(worst, std::fabs(off) / meant);
+            // As long as at 60 on the mean, but where the frame before that one ends with the game's own time (0.16 and 0.21 s).
+            const double before = std::floor(meant * fps + 0.02) * step;
+            if (meant > 0.09 && before < life + 0.0012) {
+                check(off >= -0.0005 && off <= step, name, "as at 60, or a frame later at most", off * 1000);
+            } else {
+                check(std::fabs(off) <= 0.0004, name, "as long as at 60 on the mean, ms", off * 1000);
+                worst = (std::max)(worst, std::fabs(off) / meant);
+            }
         }
     }
-    // A shot that lives as long as its time hits once, whatever its frames are (many are 0.1 and 0.1 s, 5 and 5 s).
+    // The clouds that hit after 0.07 s live 3, 4.3 and 10 s: as many hits as at 60, not one more.
+    for (const float life : {3.0f, 4.3f, 10.0f}) {
+        const double at_60 = hits_of_cloud(life, 0.07f, 60, false);
+        for (const int fps : {30, 40, 50, 66, 72, 75, 90, 100, 120, 144, 165, 180, 240, 300}) {
+            const double hits = hits_of_cloud(life, 0.07f, fps, true);
+            check(std::fabs(hits - at_60) <= 0.55, "a cloud of " + std::to_string(life) + " s at " + std::to_string(fps), "the hits of 60", hits - at_60);
+        }
+    }
+    // A shot that lives as long as its time hits once, whatever its frames are (many are 0.1 and 0.1 s, 5 and 5 s; one 0.16 and 0.16).
     std::mt19937 dice(3);
-    for (const float life : {0.05f, 0.1f, 0.2f, 0.3f, 0.5f, 1.0f, 5.0f}) {
+    for (const float life : {0.05f, 0.1f, 0.16f, 0.2f, 0.3f, 0.5f, 1.0f, 5.0f}) {
         for (const int fps : {60, 66, 72, 75, 90, 100, 120, 144, 165, 240}) {
             for (int run = 0; run < 20; ++run) {
                 float lives = life, left = 0;
@@ -169,7 +221,7 @@ void rounding() {
                     }
                     if (left <= 0) {
                         ++hits;
-                        left = move::whole_frames(life, step);
+                        left = move::whole_frames(life, step, move::turn_of(run));
                     }
                 }
                 check(hits == 1, "a shot that lives " + std::to_string(life) + " s, as long as its time, at " + std::to_string(fps), "one hit", hits);
@@ -179,13 +231,15 @@ void rounding() {
     // Short times in the longest steps there are: always a time (the game takes 0 for "over", 51D70D), and one frame at least.
     for (const float life : {0.01f, 0.016f, 0.02f, 0.03f, 0.04f, 0.05f}) {
         for (const float step : {1.0f / 20, 1.0f / 25, 1.0f / 30, 1.0f / 40, 1.0f / 240}) {
-            const float given = move::whole_frames(life, step);
-            check(given >= 0.001f && given <= life + kGameFrame, "a time of " + std::to_string(life) + " s in steps of " + std::to_string(step),
-                  "above 0, and at most one of the game's frames longer", given);
+            for (const float turn : {0.0f, 0.5f, 0.99f}) {
+                const float given = move::whole_frames(life, step, turn);
+                check(given >= 0.001f && given <= life + kGameFrame + step * 0.51f,
+                      "a time of " + std::to_string(life) + " s in steps of " + std::to_string(step), "above 0, and not much longer", given);
+            }
         }
     }
-    check(move::whole_frames(0.0f, 0.05f) == 0.0f, "no time", "stays 0", move::whole_frames(0.0f, 0.05f));
-    std::printf("an attack that stays, 40 to 300 frames a second: its time is %.1f%% off at most\n", worst * 100);
+    check(move::whole_frames(0.0f, 0.05f, 0.5f) == 0.0f, "no time", "stays 0", move::whole_frames(0.0f, 0.05f, 0.5f));
+    std::printf("an attack that stays, 30 to 300 frames a second: its time is %.2f%% off at most\n", worst * 100);
 }
 }  // namespace
 

@@ -21,8 +21,8 @@
 //   lock    The same for the lock-on's three ranges in an area with ranges of its own, by a tenth.
 //   rehit   An attack that stays (breath, poison, a burning floor) leaves its target alone for a time and hits again on the
 //           frame after that. Where the time is no whole number of 1/60 s the hits came sooner: every 0.07 s is every 5th
-//           frame at 60, 12 hits a second, and 14 at 240. A short time ends on the nearest frame, a longer one on the
-//           first frame that is not before 60's: a cloud of 3 s that hits every 0.3 s must not hit once more than at 60.
+//           frame at 60, 12 hits a second, and 14 at 240. Those last as long as at 60 on the mean now. The times that are whole
+//           frames of 60 are left alone: a cloud of 3 s that hits every 0.3 s must not hit once more than at 60.
 //   dodge   In a roll, and from the moment that something throws the player down until long after, nothing can hit them. That is an
 //           event of the animation, from one time to another, and every frame that begins before its end is a protected one. That
 //           end is a whole number of 60's frames, so that one frame more or none is a matter of chance there: a roll of 0.433 s
@@ -77,14 +77,22 @@ inline float share_of(float share, float part) { return share > 0.0f && share < 
 
 // The time after which an attack that stays hits the same one again: the time to give for as many hits as at 60. Most are whole
 // frames of 60 and stay the game's own: they end on the first frame that is not before 60's, and one as long as the shot itself
-// lives (0.1 s both) must never end before the shot, or what is to hit once hits twice. One that is no whole number of frames ends
-// as long after it as 60 frames a second make it: a short one on the frame nearest to that (a whole frame is a sixth of 0.083 s at
-// 75), a long one on the first not before it (any less, and a cloud of ten such times hits an eleventh time).
-inline float whole_frames(float seconds, float step) {
+// lives (0.1 s both) must never end before the shot, or what is to hit once hits twice. One that is no whole number of frames
+// (24 of the game's 15475 shots: 0.06, 0.07, 0.16 and 0.21 s) lasts to the next one at 60: 0.07 s are 0.083. Where a frame ends at
+// that moment, it is that one. Else it is the last one before or the first behind it, each so often that the mean is 60's: `turn`,
+// from 0 to 1 and evenly spread from one hit to the next, says which. (The nearest frame for the short ones and the first behind for
+// the others, the rule until 28 December 2026, was up to 6 ms over it at 144, and a cloud of 3 s hit 34 times at 90 frames a
+// second and 38 times at 75 or 100, not 36 or 37.) kEven: the sums are not exact.
+inline float whole_frames(float seconds, float step, float turn) {
+    constexpr float kEven = 0.02f;
     const float meant = std::ceil(seconds * 60.0f - 0.01f) / 60.0f;
     if (meant - seconds < 0.0005f) return seconds;  // (also one of next to nothing)
-    return (std::max)(meant - (meant < 0.09f ? 0.49f : 0.01f) * step, 0.001f);  // (above 0: at least one frame; 0.01: the sums are not exact)
+    const float frames = meant / step, whole = std::floor(frames + kEven);
+    const float given = (whole + (turn < frames - whole ? 1.0f : 0.0f) - 0.5f) * step;  // (it ends in the middle of the frame before)
+    return (std::max)(given, meant < 0.09f ? 0.001f : seconds);  // (one frame at least; 0.16 s is the life of such a shot too)
 }
+// The turns of a row of hits: the parts of the golden section, of which any few in a row lie evenly between 0 and 1.
+inline float turn_of(uint32_t hit) { return static_cast<float>(hit * 2654435769u >> 8) / 16777216.0f; }
 
 // An animation came from `before` to `now` in this frame, `part` of one of the game's own. An event holds in the frames that begin
 // before its end. The ends are whole frames of 60, and whether the frame at the end itself still counts is a matter of the last
