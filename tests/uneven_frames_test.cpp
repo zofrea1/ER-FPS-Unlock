@@ -139,9 +139,18 @@ void rounding() {
             const float step = 1.0f / fps;
             int frames = 0;
             for (float left = move::whole_frames(life, step); left > 0; left -= step) ++frames;
-            const double off = std::fabs(frames * step - meant);
-            check(off <= step * 0.52, "hits again after " + std::to_string(life) + " s at " + std::to_string(fps), "half a frame off at most", off / step);
-            worst = (std::max)(worst, off / meant);
+            const double off = frames * step - meant;
+            const std::string name = "hits again after " + std::to_string(life) + " s at " + std::to_string(fps);
+            if (meant < 0.09) {
+                check(std::fabs(off) <= step * 0.52, name, "half a frame off at most", off / step);
+            } else {
+                check(off >= -0.02 * step && off <= step, name, "not sooner than at 60, and a frame later at most", off / step);
+                // What lasts ten of these times hits as often as at 60, or once less: never once more.
+                const double hits = std::ceil((10 * meant - 0.0001) / (frames * step));
+                check(hits == 10 || hits == 9 || fps < 60, name, "ten of these times: ten hits", hits);
+                check(hits <= 10, name, "ten of these times: never an eleventh hit", hits);
+            }
+            worst = (std::max)(worst, std::fabs(off) / meant);
         }
     }
     // Short times in the longest steps there are: always a time (the game takes 0 for "over", 51D70D), and one frame at least.
