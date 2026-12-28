@@ -59,7 +59,7 @@ struct Sums {
 Sums run(const Case& c, double long_time) {
     Flipper flipper;
     Pace pace;
-    Turns parry, steer;
+    Turns parry{kParryEarly}, steer;
     move::Held held;
     TimePlayed clock_played;
     Sums s;
@@ -241,6 +241,43 @@ void rounding() {
     check(move::whole_frames(0.0f, 0.05f, 0.5f) == 0.0f, "no time", "stays 0", move::whole_frames(0.0f, 0.05f, 0.5f));
     std::printf("an attack that stays, 30 to 300 frames a second: its time is %.2f%% off at most\n", worst * 100);
 }
+
+// An attack that can be parried, for 1/30 s or longer, from one of the animation's thirtieths on: the signals of one, on the mean.
+double signals(int fps, int thirtieths, bool mended) {
+    std::mt19937 dice(9);
+    Steps steps(fps);
+    Turns turns(kParryEarly);
+    double clock = 100;
+    int told = 0;
+    constexpr int kAttacks = 1500;
+    for (int i = 0; i < kAttacks; ++i) {
+        const float from = static_cast<float>(8 + dice() % 30) / 30, to = from + static_cast<float>(thirtieths) / 30;
+        clock += 1;
+        for (float now = 0; now < to + 0.1f;) {
+            const float step = steps.next(), before = now;
+            now += step;
+            clock += step;
+            if (from <= now && before < to) told += mended ? turns.due(1, clock) : 1;
+        }
+    }
+    return static_cast<double>(told) / kAttacks;
+}
+void parrying() {
+    for (const int thirtieths : {1, 2, 3}) {
+        const double at_60 = signals(60, thirtieths, false);
+        double sum = 0;
+        int rates = 0;
+        for (int fps = 70; fps <= 300; fps += 2, ++rates) {
+            const double off = signals(fps, thirtieths, true) - at_60;
+            sum += off;
+            check(off <= 0.3 && off >= -0.5, "to be parried for " + std::to_string(thirtieths) + "/30 s at " + std::to_string(fps),
+                  "as many signals as at 60", off);
+        }
+        check(std::fabs(sum / rates) <= 0.05, "to be parried for " + std::to_string(thirtieths) + "/30 s", "all rates: the signals of 60", sum / rates);
+        std::printf("to be parried for %d/30 s: %.2f signals at 60, %.2f at 120, %.2f at 144, %.2f at 240; all rates from 70 to 300: %+.3f\n", thirtieths,
+                    at_60, signals(120, thirtieths, true), signals(144, thirtieths, true), signals(240, thirtieths, true), sum / rates);
+    }
+}
 }  // namespace
 
 int main() {
@@ -267,6 +304,7 @@ int main() {
     }
     for (const Case& c : cases) test(c);
     rounding();
+    parrying();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed ? 1 : 0;
 }

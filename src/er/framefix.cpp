@@ -164,7 +164,7 @@ float part_of(Which w, float seconds, float off = 0.001f) { return part(w) > 0 &
 constexpr float kThirtieth = 1.0f / 30.0f;  // the step that the game takes a frame, twice that frame's length
 
 std::mutex g_turns_lock;  // (characters are updated on several threads)
-Turns g_parry_turns, g_steer_turns;
+Turns g_parry_turns{kParryEarly}, g_steer_turns;
 
 // What they did (diagnostics; `framefix`).
 struct Seen {

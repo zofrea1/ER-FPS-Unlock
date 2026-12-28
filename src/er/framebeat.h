@@ -67,9 +67,11 @@ private:
 };
 
 // What the game does once a frame for each of many (an enemy, an attacker): how many times it would have done it at 60 since
-// the last time it was asked. The first time at once. At most three: a frame counts as 1/20 s.
+// the last time it was asked. The first time at once. At most three: a frame counts as 1/20 s. `early`: a frame that ends so much
+// before the time is up counts too, and the next time is up when it would have been.
 class Turns {
 public:
+    explicit Turns(double early = 0.001) : early_(early) {}
     int count(uintptr_t who, double now) {
         if (turns_.size() > 1024) {
             for (auto t = turns_.begin(); t != turns_.end();) t = now - t->second.seen > 1.0 ? turns_.erase(t) : std::next(t);
@@ -78,8 +80,8 @@ public:
         if (now - t.seen > 0.1 || t.seen > now) t.next = now;  // (new, or it has not been asked for a while)
         t.seen = now;
         int times = 0;
-        for (; times < 3 && now >= t.next - 0.001; ++times) t.next += kGameFrame;
-        if (now >= t.next - 0.001) t.next = now + kGameFrame;  // (more than three: those are not made up for)
+        for (; times < 3 && now >= t.next - early_; ++times) t.next += kGameFrame;
+        if (now >= t.next - early_) t.next = now + kGameFrame;  // (more than three: those are not made up for)
         return times;
     }
     bool due(uintptr_t who, double now) { return count(who, now) > 0; }
@@ -88,8 +90,14 @@ private:
     struct Turn {
         double next = 0, seen = -1;
     };
+    double early_;
     std::unordered_map<uintptr_t, Turn> turns_;
 };
+// The signals of an attack that can be parried. If it can for 1/30 s, that is three frames at 60, the first and the last in part. Above
+// 60 the first frame that counts often begins later in that time, and with 0.001 the third signal came after its end: 2.66 on the mean
+// of the rates from 70 to 300. Now 2.98, and as near for longer ones. (Less than a frame of 120, or that one would have more than 60
+// has. So nothing changes at 120 itself: 2.75 to 2.92, by how even the frames are.)
+constexpr double kParryEarly = 0.007;
 
 // The beat of 60 a second: does this frame have one? Every frame as long as the game's own (but for the clock's jitter) or longer
 // has exactly one, so at 60 frames a second and below the beats are the frames.
