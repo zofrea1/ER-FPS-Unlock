@@ -38,6 +38,7 @@ Elden Ring's speed is not tied to the frame rate: the game measures its steps it
 | The barrels thrown by the Warhawks of Stormveil | Above about 70 they stay in the claws, and nothing is thrown. | They are thrown as at 60. |
 | The push on such a barrel in flight | Twice as strong at 120. | Two thirds as strong at 40. Put right too. |
 | Enemies that can parry | They throw their dice on every frame of your attack, so they parry more often. | Left as it is: they look no more than once a frame. |
+| Enemies far away or out of sight | They are moved once in 30 frames, in one long step: half a second at 60, an eighth at 240. In Dark Souls III such shorter steps let a soldier fall through the floor. Not seen in Elden Ring, whose places were made for the same long steps. | Left as it is. |
 | Enemies standing aside for each other, and how they turn (two places) | They wait half as long at 120, and turn more sharply. | They wait longer and turn wider. Put right too. |
 | Bodies going limp | In a quarter of a second at 120 in the place of half a second. | They take longer. Put right too. |
 | Attacks that stay and hit again | A few strike again a little sooner. | Much the same. |

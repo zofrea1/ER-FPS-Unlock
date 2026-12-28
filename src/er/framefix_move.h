@@ -28,6 +28,15 @@
 //   drain   An effect whose row in the game's data says "every 0 seconds" acts in every frame. Four Guardian Golems are weakened
 //           by one: 1% of their health in each frame of a second. 60% at 60 frames a second, and dead from 100 on. (Not mended
 //           below 60. Effects that only hand on another effect stay as they are: that one lasts for a single frame.)
+//   far     Enemies far away, and those out of sight, are updated in one of 30 frames, with 30 times that frame's time: half a
+//           second in one step at 60 frames a second, an eighth at 240. So long a step takes a body another way. In Dark Souls
+//           III, whose code for it is the same, a soldier stands 5 cm too deep in a wall. Havok pushes a body out in its first
+//           step, and the ground does not hold it as long as it is in the wall: at 80 to 95 frames a second it fell through the
+//           floor to its death at each rest, at 60 never. There half a second is just enough. Elden Ring pushes four times as
+//           fast (C5D1DD: 4 a second, not 1), so that a quarter is, which is 120 frames a second; nobody has seen it here. The
+//           game's places were only ever tried with steps of half a second, so they are as long as that above 60: the turns go
+//           by the beat. Only the rate of 30: the others (2 and 5) are for enemies in the picture, whose steps get shorter and
+//           smoother with more frames. Not the co-op's enemies that another player's game moves: they cannot fall.
 
 #include <algorithm>
 #include <cmath>
@@ -43,6 +52,10 @@ void report();
 // Diagnostics, for `framefix`: turns the one of this name (or "all") off and on; its state and what it did since the last time.
 void turn(const char* name, bool on);
 std::string told_and_forgotten();
+// `seconds`, the time that a character's step was given: is it one of a far character whose turns go by the beat? Then it is as
+// long as at 60 frames a second, and what the game does once a step is right as it is. `off`: the share it may differ by; a step
+// before this one is a frame longer or shorter.
+bool far_turn(float seconds, float off = 0.001f);
 
 // ---------------------------------------------------------------- the numbers, without the game (for the offline test)
 // What the game multiplies by a frame, and the share of the way that it goes a frame, for so much of one of its frames.

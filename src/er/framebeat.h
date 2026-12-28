@@ -91,6 +91,68 @@ private:
     std::unordered_map<uintptr_t, Turn> turns_;
 };
 
+// The beat of 60 a second: does this frame have one? Every frame as long as the game's own (but for the clock's jitter) or longer
+// has exactly one, so at 60 frames a second and below the beats are the frames.
+class Beat {
+public:
+    static bool shorter(float step) { return step < 1.0f / 63.0f; }
+    bool frame(float step) {
+        since_ += step;
+        if (shorter(step) && since_ < kGameFrame - kEarly && begun_) return false;
+        since_ = (std::min)((std::max)(since_ - kGameFrame, -kEarly), kGameFrame);  // (what is left over, or was too early)
+        begun_ = true;
+        return true;
+    }
+
+private:
+    static constexpr float kEarly = 0.001f;
+    float since_ = 0;
+    bool begun_ = false;
+};
+
+// The characters that the game updates in one of `every` frames only (its rate): number n of its set has its turn where the
+// frames' count leaves the same rest as n, and gets that frame's time so many times over. Counted in beats instead, the turns
+// lie as far apart as at 60 frames a second, and each step is the time that has gone by since the turn before: all together
+// they are the time itself. (Not a due time for each, as in Turns: by their numbers the game shares them out over the frames,
+// and after a load they would all be due in the same one.)
+class FarTurns {
+public:
+    // Asked before each character in the pass over them all; `frame` is the game's count, another one in the next pass, and
+    // `step` the time that the pass was given. (Without time, while the game stands still, its frames are the beats.)
+    void pass(uint32_t frame, float step) {
+        if (begun_ && frame == frame_) return;
+        begun_ = true;
+        frame_ = frame;
+        if (step > 0.0f) {
+            clock_ += step;
+            short_now_ = Beat::shorter(step);
+            beat_now_ = beat_.frame(step);
+        } else {
+            beat_now_ = true;
+            if (short_now_) ours_ = count_ + 1;
+        }
+        if (beat_now_) {
+            when_[++count_ % kHeld] = clock_;
+        } else {
+            ours_ = count_ + 1;
+        }
+    }
+    bool now(uint32_t place, uint32_t every) const { return beat_now_ && place % every == count_ % every; }
+    // The time since the turn before. 0: the game's own number holds, for every frame since then has had a beat (60 frames a
+    // second or fewer), or it is not known yet.
+    float step(uint32_t every) const {
+        if (every >= kHeld || count_ <= every || !ours_ || count_ - ours_ >= every) return 0.0f;
+        return static_cast<float>(when_[count_ % kHeld] - when_[(count_ - every) % kHeld]);
+    }
+
+private:
+    static constexpr uint32_t kHeld = 64;
+    Beat beat_;
+    double clock_ = 0, when_[kHeld] = {};
+    uint32_t frame_ = 0, count_ = 0, ours_ = 0;  // ours_: the beat that the last frame without one waited for
+    bool begun_ = false, beat_now_ = false, short_now_ = false;
+};
+
 // An enemy's last ways: a ring of 30 places, `next` the one that the game fills next. This frame's way goes in so many times
 // before the game puts it in itself.
 inline void put_ways(float (*places)[4], int* next, const float (&way)[4], int times) {

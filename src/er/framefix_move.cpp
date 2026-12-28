@@ -18,7 +18,7 @@
 namespace framefix::move {
 namespace {
 
-enum Which { kSlide, kHips, kCamera, kLock, kRehit, kZoom, kAim, kTarget, kDrain, kCount };
+enum Which { kSlide, kHips, kCamera, kLock, kRehit, kZoom, kAim, kTarget, kDrain, kFar, kCount };
 struct Fix {
     const char* name;
     const char* what;
@@ -34,7 +34,8 @@ Fix g_fix[kCount] = {{"slide", "What is left of a slide at the end of a slope ru
                      {"zoom", "The telescope and the aim zoom by the clock"},
                      {"aim", "The mouse aims and looks through the telescope as far as at 60 frames a second"},
                      {"target", "A flick of the mouse changes the target as easily as at 60 frames a second"},
-                     {"drain", "Effects that take health in every frame take as much a second as at 60 frames"}};
+                     {"drain", "Effects that take health in every frame take as much a second as at 60 frames"},
+                     {"far", "Enemies far away move in steps as long as at 60 frames a second"}};
 
 std::atomic<float> g_part{0.0f};
 std::atomic<float> g_step{kGameFrame};
@@ -44,6 +45,7 @@ std::atomic<unsigned> g_frames{0};
 float part(Which w) { return g_fix[w].on.load(std::memory_order_relaxed) ? g_part.load(std::memory_order_relaxed) : 0.0f; }
 // The same for something that brings its own time: characters far away are not updated in every frame, and get the sum then.
 float part_of(Which w, float seconds) {
+    if (part(w) > 0.0f && far_turn(seconds)) return 1.0f;
     return part(w) > 0.0f && seconds > 0.0f ? (std::min)(seconds, 0.05f) / kGameFrame : 0.0f;
 }
 float share(Which w, float games) {
@@ -97,6 +99,8 @@ struct Seen {
     float flick = 0;
     uintptr_t drain = 0;  // the effect that acts in every frame, and what the last one did
     int drain_id = 0, drain_times = 0;
+    int far_turns = 0;
+    double far_time = 0;
 } g_seen;
 
 void see_slide(uintptr_t module, const float* v, float factor, float seconds) {
@@ -319,7 +323,7 @@ void on_effect_wait(core::Regs& r) {
     if (field<uint8_t>(r.rbx, kEffectState) != kActsNow) return;
     const uintptr_t row = field<uintptr_t>(r.rbx, 0);
     if (!row) return;
-    const float every = field<float>(row, kRowEvery), seconds = r.xmm6.f32[0], p = part(kDrain);
+    const float every = field<float>(row, kRowEvery), seconds = r.xmm6.f32[0], p = far_turn(seconds) ? 1.0f : part(kDrain);
     if (!(every >= 0.0f && every < kGameFrame && seconds > 0.0f) || field<int32_t>(row, kRowHandsOn) > 0) return;
     bool takes = false;
     for (const uintptr_t at : kRowTakes) takes |= (field<uint32_t>(row, at) & 0x7FFFFFFF) != 0;  // (0, and -0)
@@ -337,6 +341,49 @@ void on_effect_wait(core::Regs& r) {
     LOG_FIRST("[fps] Done: effect %d, which acts in every frame, waited for %.1f ms", field<int32_t>(r.rbx, kEffectId), seconds / p * 1000.0f);
 }
 
+// ---------------------------------------------------------------- far
+// 5113A0, one loop over them all, once a frame: which characters are updated in this frame, and with what time.
+constexpr uint32_t kFarRate = 30;
+constexpr uintptr_t kFramesCount = 0x1E520;                           // WorldChrMan+
+constexpr uintptr_t kChrCtrl = 0x58, kMoverForNow = 0x3B0, kMover = 0x18;  // ChrIns+; ChrCtrl+, as 3C6F50 takes them
+FarTurns g_far;
+std::atomic<float> g_far_step{0.0f};  // what those of the last pass got, 0: none
+
+// Does another player's game move it? The movers' slot 31, as the game itself asks (467210): then it has no gravity.
+bool moved_from_afar(uintptr_t chr) {
+    const uintptr_t ctrl = field<uintptr_t>(chr, kChrCtrl);
+    if (!ctrl) return false;
+    uintptr_t mover = field<uintptr_t>(ctrl, kMoverForNow);
+    if (!mover) mover = field<uintptr_t>(ctrl, kMover);
+    return mover && field<bool (*)(uintptr_t)>(field<uintptr_t>(mover, 0), 31 * 8)(mover);
+}
+bool far_by_beat(const core::Regs& r) {
+    return static_cast<uint32_t>(r.r15) == kFarRate && g_fix[kFar].on.load(std::memory_order_relaxed) && !moved_from_afar(r.r14);
+}
+void on_far_turn(core::Regs& r) {  // r15d: its rate, 2, 5 or 30; ecx: the rest that its place has to have for a turn now
+    static uint32_t frame = 0;
+    const uint32_t now = field<uint32_t>(r.rsi, kFramesCount);
+    if (now != frame) g_far_step.store(0.0f, std::memory_order_relaxed);
+    frame = now;
+    g_far.pass(now, field<float>(field<uintptr_t>(r.rsp, 0x28), 8));
+    if (!far_by_beat(r)) return;
+    const uint32_t place = field<uint32_t>(r.rsp, 0x20);
+    r.rcx = g_far.now(place, kFarRate) ? place % kFarRate : UINT32_MAX;
+}
+void on_far_time(core::Regs& r) {  // it has its turn; xmm2: how many times the pass's time it gets
+    if (!far_by_beat(r)) return;
+    const float time = field<float>(field<uintptr_t>(r.rsp, 0x28), 8), gone = g_far.step(kFarRate);
+    if (FPSU_DIAGNOSTICS && time > 0.0f) {
+        const std::lock_guard<std::mutex> hold(g_seen_lock);
+        ++g_seen.far_turns;
+        g_seen.far_time += gone > 0.0f ? gone : kFarRate * time;
+    }
+    if (!(gone > 0.0f && time > 0.0f)) return;
+    r.xmm2.f32[0] = gone / time;
+    g_far_step.store(gone, std::memory_order_relaxed);
+    LOG_FIRST("[fps] Done: far enemies were moved in a step of %.3f s, not %.3f", gone, kFarRate * time);
+}
+
 void put_in(Which w, bool ok) {
     g_fix[w].in = ok;
     if (ok) return;
@@ -345,6 +392,11 @@ void put_in(Which w, bool ok) {
 }
 
 }  // namespace
+
+bool far_turn(float seconds, float off) {
+    const float gone = g_far_step.load(std::memory_order_relaxed);
+    return gone > 0.0f && std::fabs(seconds - gone) < off * gone;
+}
 
 void early() {
     put_in(kSlide, addr::mid_hook(addr::kSlideKeep, &on_slide));
@@ -359,6 +411,7 @@ void early() {
     put_in(kAim, addr::mid_hook(addr::kMouseAim, &on_mouse_aim) && addr::mid_hook(addr::kMouseScope, &on_mouse_scope));
     put_in(kTarget, addr::mid_hook(addr::kMouseTarget, &on_mouse_target));
     put_in(kDrain, addr::mid_hook(addr::kEffectWait, &on_effect_wait));
+    put_in(kFar, addr::mid_hook(addr::kFarTurn, &on_far_turn) && addr::mid_hook(addr::kFarTime, &on_far_time));
 }
 
 void tick(float part, float step) {
@@ -392,15 +445,17 @@ std::string told_and_forgotten() {
     std::snprintf(one, sizeof(one),
                   "; the last slide ran out from %.2f m/s in %.0f ms, %.2f m; to 1/e: hips %.0f ms, camera across %.0f ms, up %.0f ms, its angle %.0f "
                   "ms, lock-on range %.0f ms (%.0f steps a second); hit again after %.3f s, given %.3f; zoom %.1f steps in %.2f s; aim: %.0f of the mouse's "
-                  "way turned it by %.2f degrees; the quickest flick %.1f; effect %d acted %d times",
+                  "way turned it by %.2f degrees; the quickest flick %.1f; effect %d acted %d times; %d turns of far enemies, %.3f s each",
                   n.slide_from, n.slide_time * 1000.0f, n.slide_way, n.hips.ms_and_forget(), n.side.ms_and_forget(), n.height.ms_and_forget(),
                   n.angle.ms_and_forget(), n.range.ms_and_forget(), n.range_time > 0 ? n.range_steps / n.range_time : 0, n.rehit_meant,
-                  n.rehit_given, n.zoom_steps, n.zoom_time, n.aim_mouse, n.aim_turned * 57.29578f, n.flick, n.drain_id, n.drain_times);
+                  n.rehit_given, n.zoom_steps, n.zoom_time, n.aim_mouse, n.aim_turned * 57.29578f, n.flick, n.drain_id, n.drain_times,
+                  n.far_turns, n.far_turns ? n.far_time / n.far_turns : 0.0);
     n.range_steps = 0;
     n.range_time = n.zoom_time = 0;
     n.zoom_steps = n.aim_mouse = n.aim_turned = n.flick = 0;
     n.drain = 0;
-    n.drain_id = n.drain_times = 0;
+    n.drain_id = n.drain_times = n.far_turns = 0;
+    n.far_time = 0;
     return s + one;
 }
 

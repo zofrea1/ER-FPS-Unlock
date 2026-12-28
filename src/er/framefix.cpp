@@ -159,6 +159,8 @@ Fix g_fix[kCount] = {{"parry", "Enemies hear of an attack that can be parried 60
                      {"limp", "A body goes limp in half a second, above and below 60 frames a second"}};
 // 0: hands off, the game's own instruction runs as it is.
 float part(Which w) { return g_fix[w].on.load(std::memory_order_relaxed) ? g_part.load(std::memory_order_relaxed) : 0.0f; }
+// The same for a character's step of so many seconds: one far away may have steps as long as at 60 (framefix_move.h, far).
+float part_of(Which w, float seconds, float off = 0.001f) { return part(w) > 0 && move::far_turn(seconds, off) ? 1.0f : part(w); }
 constexpr float kThirtieth = 1.0f / 30.0f;  // the step that the game takes a frame, twice that frame's length
 
 std::mutex g_turns_lock;  // (characters are updated on several threads)
@@ -269,7 +271,7 @@ void on_stick_held(core::Regs& r) {
 // by 1/30 s a call; its way is the mean of the ways of the last ten calls. In a frame that is longer than the game's the way
 // goes in twice or three times.
 void on_steer_wait(core::Regs& r) {
-    const float p = part(kSteer);
+    const float p = part_of(kSteer, *reinterpret_cast<const float*>(r.rdi + 0x298));  // (this step's time)
     if (p > 0) {
         r.xmm0.f32[0] -= kThirtieth * p;
         LOG_FIRST("[fps] Done: an enemy stood aside for another one by the clock, %.2f of a step in this frame", p);
@@ -309,7 +311,7 @@ void on_steer_place(core::Regs& r) {
 
 // C82510, a body that has just gone limp: its joints' limits come in by +1F8h, 0 to 1, 1/30 more a frame.
 void on_limp_step(core::Regs& r) {
-    const float p = part(kLimp), was = r.xmm0.f32[0];
+    const float p = part_of(kLimp, *reinterpret_cast<const float*>(r.rbx + 0x10C), 0.1f), was = r.xmm0.f32[0];  // (its last step's time)
     if (p > 0) {
         r.xmm0.f32[0] = was + kThirtieth * p;
         LOG_FIRST("[fps] Done: a body goes limp by the clock, %.2f of a step in this frame", p);
