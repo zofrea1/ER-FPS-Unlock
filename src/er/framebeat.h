@@ -236,6 +236,20 @@ inline int spread(int a_frame, double clock, double before) {
     const double a_second = a_frame * 60.0;
     return static_cast<int>(std::floor(clock * a_second) - std::floor(before * a_second));
 }
+// The time played: the game adds each frame's whole milliseconds and forgets the rest, so that a second has 960 of them at 60
+// frames, 864 at 144 and 720 at 360. As at 60, whatever the frame, with what is left over kept for the next one.
+class TimePlayed {
+public:
+    int frame(float seconds) {
+        rest_ += seconds * 960.0;
+        const int whole = static_cast<int>(rest_);
+        rest_ -= whole;
+        return whole;
+    }
+
+private:
+    double rest_ = 0;
+};
 // The share of the way that the game goes a frame, for a frame of this length.
 inline float share_for(float share, float part) { return share < 1.0f ? 1.0f - std::pow(1.0f - share, part) : share; }
 // `part` without the jumps from frame to frame: what goes by it goes as far in all. 1 while the game counts by itself.

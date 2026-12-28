@@ -20,7 +20,7 @@
 namespace framefix::look {
 namespace {
 
-enum Which { kGauges, kRunes, kTrails, kSway, kWind, kWaves, kCount };
+enum Which { kGauges, kRunes, kTrails, kSway, kWind, kWaves, kPlayed, kCount };
 struct Fix {
     const char* name;
     const char* what;
@@ -33,7 +33,8 @@ Fix g_fix[kCount] = {{"gauges", "The gauges' bars move by as many points a secon
                      {"trails", "The trails of weapons, spells and shots have their whole length above 60 frames a second"},
                      {"sway", "Swaying effects turn 60 times a second at most, not once a frame"},
                      {"wind", "Plants turn with the wind of an effect by the clock"},
-                     {"waves", "The rings on water run by the clock"}};
+                     {"waves", "The rings on water run by the clock"},
+                     {"played", "The time played counts as at 60 frames a second"}};
 
 std::atomic<float> g_part{0.0f};
 std::atomic<int> g_beats{1};  // how many of the game's own frames begin with this one: 0, 1 or, below 60, more
@@ -192,6 +193,15 @@ void on_wave_damp(core::Regs& r) {
     if (part(kWaves) > 0 && steps > 1) *reinterpret_cast<float*>(r.rbx + 0x80) = r.xmm10.f32[0] / static_cast<float>(steps);
 }
 
+// ---------------------------------------------------------------- the time played
+void on_time_played(core::Regs& r) {
+    static TimePlayed played;
+    const float seconds = r.xmm6.f32[0];
+    if (!(part(kPlayed) > 0 && g_faster.load(std::memory_order_relaxed) && seconds > 0.0f)) return;
+    r.rax = static_cast<uint32_t>(played.frame(seconds));
+    LOG_FIRST("[fps] Done: the time played got %d ms for a frame of %.2f ms", static_cast<int>(r.rax), seconds * 1000);
+}
+
 void put_in(Which w, bool ok) {
     g_fix[w].in = ok;
     if (ok) return;
@@ -211,6 +221,7 @@ void early() {
                       addr::kSwayNodeDone.rva && addr::mid_hook(addr::kSwayNode, &on_sway_node));
     put_in(kWind, addr::mid_hook(addr::kWindTurn, &on_wind_turn));
     put_in(kWaves, addr::mid_hook(addr::kWaveDamp, &on_wave_damp) && addr::mid_hook(addr::kWaveStep, &on_wave_step));
+    put_in(kPlayed, addr::mid_hook(addr::kTimePlayed, &on_time_played));
 }
 
 void tick(float part, double clock, float step, bool faster) {

@@ -53,6 +53,7 @@ struct Sums {
     int beats = 0, parries = 0, ways = 0, gauge = 0, points = 0, hits = 0, drains = 0;
     double drain_time = 0, zoom = 0;
     int switches = 0;
+    int played = 0;
 };
 
 Sums run(const Case& c, double long_time) {
@@ -60,6 +61,7 @@ Sums run(const Case& c, double long_time) {
     Pace pace;
     Turns parry, steer;
     move::Held held;
+    TimePlayed clock_played;
     Sums s;
     double real = 0, before = 0, trail_last = 0, rehit = 0, drain = 0;
     float even = 1.0f;
@@ -83,6 +85,7 @@ Sums run(const Case& c, double long_time) {
         even = evened(even, part);
         s.waves += even;
         s.zoom += held.steps(true, part);
+        s.played += part > 0 && rate == Pace::Rate::Faster ? clock_played.frame(step) : static_cast<int>(step * 1000.0f + 0.0001f);
         const float since = static_cast<float>(clock - trail_last);
         if (part > 0 && rate == Pace::Rate::Faster ? trail_takes(clock, since, 0) : since > 0) {
             ++s.points;
@@ -116,6 +119,7 @@ void test(const Case& c) {
     near_to("the rings on water", s.waves, due);
     near_to("zoom", s.zoom, due);
     if (c.name.find("slow") == std::string::npos) {
+        near_to("milliseconds played", s.played, 16 * due);
         near_to("signals to parry", s.parries, due);
         near_to("a trail's points", s.points, due);
         near_to("an effect of every frame", s.drains, due);

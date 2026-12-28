@@ -17,6 +17,8 @@
 //   wind    The wind of an effect turns the way in which a plant bends by 0 to 2% a frame.
 //   waves   The rings that walkers and effects make on water go on by 1/30 s in every frame: at 240 they run away four times as
 //           fast as at 60 and are gone in a quarter of the time, at 30 they creep.
+//   played  The time played, in the menu and in the save: each frame's whole milliseconds, the rest is lost. A second has 960 of them
+//           at 60, 120 and 240 frames, 864 at 144, 720 at 360. (Below 60 it is right to some 3% and left alone.)
 
 #include <string>
 
