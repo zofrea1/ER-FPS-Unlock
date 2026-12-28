@@ -42,6 +42,7 @@ Elden Ring's speed is not tied to the frame rate: the game measures its steps it
 | Enemies far away or out of sight | They are moved once in 30 frames, in one long step: half a second at 60, an eighth at 240. In Dark Souls III such shorter steps let a soldier fall through the floor. Not seen in Elden Ring, whose places were made for the same long steps. | Left as it is. |
 | Enemies standing aside for each other, and how they turn (two places) | They wait half as long at 120, and turn more sharply. | They wait longer and turn wider. Put right too. |
 | Bodies going limp | In a quarter of a second at 120 in the place of half a second. | They take longer. Put right too. |
+| A roll, and lying on the ground after a heavy blow: how long nothing can hit you | Both end 19 thousandths of a second sooner at 240: a roll of 0.458 seconds is one of 0.440. | Longer. Left as it is. |
 | Attacks that stay and hit again | A few strike again a little sooner. | Much the same. |
 | Effects that take health in every frame, such as the one the scripts give to four Guardian Golems | They take more: by the numbers 60% of a golem's health at 60, and all of it from about 100. | Left as it is. |
 | The longer waits in the game's scripts, some 25, most of them in the Land of Shadow | Over in half the time at 120. | They take longer. Those of 30 frames and more are put right too. |

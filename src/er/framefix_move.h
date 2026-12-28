@@ -23,6 +23,11 @@
 //           frame after that. Where the time is no whole number of 1/60 s the hits came sooner: every 0.07 s is every 5th
 //           frame at 60, 12 hits a second, and 14 at 240. A short time ends on the nearest frame, a longer one on the
 //           first frame that is not before 60's: a cloud of 3 s that hits every 0.3 s must not hit once more than at 60.
+//   dodge   In a roll, and from the moment that something throws the player down until long after, nothing can hit them. That is an
+//           event of the animation, from one time to another, and it lasts until the end of the first frame that begins after it:
+//           one to two frames longer than written, 25 ms at 60 frames a second and 6 at 240 on the average. So a roll's 0.433 s
+//           are 0.458 at 60 and 0.440 at 240. It lasts as long as at 60 now, for every player, a friend or an invader in this
+//           game too. It is asked of the animation that plays: nothing is left of it in the next one, as at 60.
 //   zoom    The telescope and the aim zoom by a step a frame for as long as the button is held: all the way in 0.33 s at 60, in
 //           0.08 s at 240. A single notch of the wheel is a whole step at any rate.
 //   aim     Aiming a bow and looking through the telescope take the mouse for a stick: how far it went in this frame, times a
@@ -78,6 +83,15 @@ inline float whole_frames(float seconds, float step) {
     const float meant = std::ceil(seconds * 60.0f - 0.01f) / 60.0f;
     if (meant - seconds < 0.0005f) return seconds;  // (also one of next to nothing)
     return (std::max)(meant - (meant < 0.09f ? 0.49f : 0.01f) * step, 0.001f);  // (above 0: at least one frame; 0.01: the sums are not exact)
+}
+
+// An animation came from `before` to `now` in this frame, `part` of one of the game's own. An event holds in the frames that begin
+// before its end, so until one to two frames after it, by where the frames happen to lie. What the game's test is to be given for
+// `before`, so that it holds as long as at 60 on the average, and never for less than at 60's shortest or more than at its longest.
+// (The first frame of an animation, and one that begins anew, have nothing before them.)
+inline float begun_as_at_60(float before, float now, float part) {
+    const float way = now - before;
+    return part > 0.0f && part < 1.0f && before > 0.0f && way > 0.0f ? before - 1.5f * (way / part - way) : before;
 }
 
 // Has a sixtieth of a second become full in this step, which ends at `clock`? Every such line lies in one step, however long each is.

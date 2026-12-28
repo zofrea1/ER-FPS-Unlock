@@ -18,7 +18,7 @@
 namespace framefix::move {
 namespace {
 
-enum Which { kSlide, kRest, kHips, kCamera, kLock, kRehit, kZoom, kAim, kTarget, kDrain, kFar, kCount };
+enum Which { kSlide, kRest, kHips, kCamera, kLock, kRehit, kDodge, kZoom, kAim, kTarget, kDrain, kFar, kCount };
 struct Fix {
     const char* name;
     const char* what;
@@ -32,6 +32,7 @@ Fix g_fix[kCount] = {{"slide", "What is left of a slide at the end of a slope ru
                      {"camera", "The camera follows the player, and an area's values, by the clock"},
                      {"lock", "The lock-on's ranges go to an area's own by the clock"},
                      {"rehit", "Attacks that stay hit again after as long as at 60 frames a second"},
+                     {"dodge", "A roll and a fall protect as long as at 60 frames a second"},
                      {"zoom", "The telescope and the aim zoom by the clock"},
                      {"aim", "The mouse aims and looks through the telescope as far as at 60 frames a second"},
                      {"target", "A flick of the mouse changes the target as easily as at 60 frames a second"},
@@ -291,6 +292,93 @@ void on_rehit_time(core::Regs& r) {
     }
 }
 
+// ---------------------------------------------------------------- dodge
+// 430F40, for each animation that plays, before the pass over its events for this frame. Number 8 of the events of type 0 is the
+// protection (427BC0 sets a bit for the frame, and two questions read it: may this one be hit, 3F3DC0, which a fall's landing asks
+// too, and may it lose health, 3F3ED0). Where it is over for the game, but would not be yet at 60, it gets the event once more, by its own way.
+constexpr uintptr_t kReceiver = 0x18, kReceiversChr = 0x18, kChrStep = 0xB0, kEventsKind = 0x18;
+constexpr int kIsPlayer = 35, kTakesEvent = 1, kProtects = 8;
+constexpr float kEventsSlack = 5e-7f;  // (the game adds it to both times: 1B2D50)
+struct alignas(8) EventState {
+    int32_t type;
+    const int32_t* numbers;
+    uint32_t frame[4];
+    const float* times;  // +20h: start, -, end
+    uint32_t rest[6];
+};
+static_assert(sizeof(EventState) == 0x40 && offsetof(EventState, times) == 0x20);
+void see_fall(uintptr_t chr, int animation, float now);
+void on_event_pass(core::Regs& r) {
+    const uintptr_t receiver = field<uintptr_t>(r.rbx, kReceiver), events = r.rdi, chr = receiver ? field<uintptr_t>(receiver, kReceiversChr) : 0;
+    if (!chr || !events || !field<bool (*)(uintptr_t)>(field<uintptr_t>(chr, 0), kIsPlayer * 8)(chr)) return;
+    const float before = r.xmm7.f32[0], now = r.xmm6.f32[0];
+    if (FPSU_DIAGNOSTICS) see_fall(chr, static_cast<int>(r.rbp), now);
+    const float from = begun_as_at_60(before, now, part_of(kDodge, field<float>(chr, kChrStep)));
+    const int32_t* const kind = field<const int32_t*>(events, kEventsKind);
+    if (from >= before || !kind || *kind != 0) return;
+    using Next = const EventState*(uintptr_t, float, float, EventState*);
+    Next* const next = core::at<Next>(addr::kEventNext);
+    EventState state{};
+    while (next(events, from + kEventsSlack, now + kEventsSlack, &state)) {
+        if (state.type != 0 || !state.numbers || state.numbers[0] != kProtects || state.times[2] > before + kEventsSlack) continue;
+        field<void (*)(uintptr_t, EventState*)>(field<uintptr_t>(receiver, 0), kTakesEvent * 8)(receiver, &state);
+        LOG_FIRST("[fps] Done: a player was protected for %.1f ms longer in animation %d", (now - state.times[2]) * 1000.0f, static_cast<int>(r.rbp));
+    }
+}
+
+// The story of our player's falls, in the log: which animation plays, from when to when nothing can hit, every touch, every loss of
+// health. By the time of the game's frames.
+constexpr uintptr_t kParts = 0x190, kHealthPart = 0, kFlagsPart = 8, kFlags = 0x40, kHealth = 0x138, kAttacksRow = 0x38;
+struct Fall {
+    int animation = -1, row = 0, touches = 0, health = 0;
+    float at = 0;
+    bool safe = false, touched_safe = false;
+    double last = 0;
+} g_fall;
+bool our_chr(uintptr_t chr) {
+    uintptr_t man = 0, me = 0;
+    return chr && core::read(core::va(addr::kWorldChrMan), &man) && man && core::read(man + 0x1E508, &me) && me == chr;
+}
+void see_fall(uintptr_t chr, int animation, float now) {
+    if (!our_chr(chr)) return;
+    const std::lock_guard<std::mutex> hold(g_seen_lock);
+    // (Only a new one, or one that begins anew: while two are blended the one that goes sends nothing.)
+    if (animation != g_fall.animation || now < g_fall.at)
+        LOG_INFO("[fall] %.4f animation %d at %.4f", g_clock.load(std::memory_order_relaxed), animation, now);
+    g_fall.animation = animation;
+    g_fall.at = now;
+}
+void on_contact(core::Regs& r) {  // rcx: the attack, r8: whom it touches
+    if (!our_chr(r.r8)) return;
+    const int row = field<int32_t>(r.rcx, kAttacksRow);
+    const bool safe = (field<uint64_t>(field<uintptr_t>(field<uintptr_t>(r.r8, kParts), kFlagsPart), kFlags) & 2) != 0;
+    const std::lock_guard<std::mutex> hold(g_seen_lock);
+    const double clock = g_clock.load(std::memory_order_relaxed);
+    ++g_fall.touches;
+    if (row != g_fall.row || safe != g_fall.touched_safe || clock - g_fall.last > 0.1)
+        LOG_INFO("[fall] %.4f touched by attack %d, %s (%d touches so far)", clock, row, safe ? "protected" : "NOT protected", g_fall.touches);
+    g_fall.row = row;
+    g_fall.touched_safe = safe;
+    g_fall.last = clock;
+}
+// Once a frame, before the game's: what the last one left.
+void see_fall_tick() {
+    uintptr_t man = 0, me = 0, parts = 0, health = 0, flags = 0;
+    uint64_t bits = 0;
+    int now = 0;
+    if (!core::read(core::va(addr::kWorldChrMan), &man) || !man || !core::read(man + 0x1E508, &me) || !me || !core::read(me + kParts, &parts) || !parts ||
+        !core::read(parts + kHealthPart, &health) || !core::read(parts + kFlagsPart, &flags) || !core::read(health + kHealth, &now) ||
+        !core::read(flags + kFlags, &bits))
+        return;
+    const std::lock_guard<std::mutex> hold(g_seen_lock);
+    const double clock = g_clock.load(std::memory_order_relaxed);
+    const bool safe = (bits & 2) != 0;
+    if (safe != g_fall.safe) LOG_INFO("[fall] %.4f %s", clock, safe ? "nothing can hit now" : "can be hit again");
+    if (now < g_fall.health) LOG_INFO("[fall] %.4f HIT: %d of health, %d left", clock, g_fall.health - now, now);
+    g_fall.safe = safe;
+    g_fall.health = now;
+}
+
 // ---------------------------------------------------------------- zoom
 // The input is -1, 0 or 1 in each frame.
 float zoom_steps(Held& held, float input) {
@@ -458,6 +546,8 @@ void early() {
                         addr::mid_hook(addr::kCamStays, &on_cam_stays));
     put_in(kLock, addr::mid_hook(addr::kLockRange, &on_lock_range));
     put_in(kRehit, addr::mid_hook(addr::kRehitTime, &on_rehit_time));
+    put_in(kDodge, addr::kEventNext.rva && addr::mid_hook(addr::kEventPass, &on_event_pass));
+    if (FPSU_DIAGNOSTICS) addr::mid_hook(addr::kContact, &on_contact);
     put_in(kZoom, addr::mid_hook(addr::kAimZoom, &on_aim_zoom) && addr::mid_hook(addr::kScopeZoom, &on_scope_zoom));
     put_in(kAim, addr::mid_hook(addr::kMouseAim, &on_mouse_aim) && addr::mid_hook(addr::kMouseScope, &on_mouse_scope));
     put_in(kTarget, addr::mid_hook(addr::kMouseTarget, &on_mouse_target));
@@ -466,6 +556,7 @@ void early() {
 }
 
 void tick(float part, float step) {
+    if (FPSU_DIAGNOSTICS) see_fall_tick();
     g_step.store(step, std::memory_order_relaxed);
     g_part.store(part, std::memory_order_relaxed);
     g_clock.store(g_clock.load(std::memory_order_relaxed) + step, std::memory_order_relaxed);
