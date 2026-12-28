@@ -32,7 +32,7 @@ Fix g_fix[kCount] = {{"slide", "What is left of a slide at the end of a slope ru
                      {"camera", "The camera follows the player, and an area's values, by the clock"},
                      {"lock", "The lock-on's ranges go to an area's own by the clock"},
                      {"rehit", "Attacks that stay hit again after as long as at 60 frames a second"},
-                     {"dodge", "A roll and a fall protect as long as at 60 frames a second"},
+                     {"dodge", "A roll and a fall protect as long as at 60 frames a second, or a little less"},
                      {"zoom", "The telescope and the aim zoom by the clock"},
                      {"aim", "The mouse aims and looks through the telescope as far as at 60 frames a second"},
                      {"target", "A flick of the mouse changes the target as easily as at 60 frames a second"},
@@ -295,7 +295,7 @@ void on_rehit_time(core::Regs& r) {
 // ---------------------------------------------------------------- dodge
 // 430F40, for each animation that plays, before the pass over its events for this frame. Number 8 of the events of type 0 is the
 // protection (427BC0 sets a bit for the frame, and two questions read it: may this one be hit, 3F3DC0, which a fall's landing asks
-// too, and may it lose health, 3F3ED0). Where it is over for the game, but would not be yet at 60, it gets the event once more, by its own way.
+// too, and may it lose health, 3F3ED0). Where it is over for the game, but not yet by 60's mean, it gets the event once more, by its own way.
 constexpr uintptr_t kReceiver = 0x18, kReceiversChr = 0x18, kChrStep = 0xB0, kEventsKind = 0x18;
 constexpr int kIsPlayer = 35, kTakesEvent = 1, kProtects = 8;
 constexpr float kEventsSlack = 5e-7f;  // (the game adds it to both times: 1B2D50)

@@ -24,10 +24,11 @@
 //           frame at 60, 12 hits a second, and 14 at 240. A short time ends on the nearest frame, a longer one on the
 //           first frame that is not before 60's: a cloud of 3 s that hits every 0.3 s must not hit once more than at 60.
 //   dodge   In a roll, and from the moment that something throws the player down until long after, nothing can hit them. That is an
-//           event of the animation, from one time to another, and it lasts until the end of the first frame that begins after it:
-//           one to two frames longer than written, 25 ms at 60 frames a second and 6 at 240 on the average. So a roll's 0.433 s
-//           are 0.458 at 60 and 0.440 at 240. It holds a frame of 60 less this one longer now, 0.452 at 240, never less than
-//           60's shortest nor more than its longest, for every player, a friend or an invader in this game too. It is asked of the animation that plays: nothing is left of it in the next one, as at 60.
+//           event of the animation, from one time to another, and every frame that begins before its end is a protected one. That
+//           end is a whole number of 60's frames, so that one frame more or none is a matter of chance there: a roll of 0.433 s
+//           protects for that or for 0.450, 0.442 on the mean, and at 240 for 0.435. Every frame that is over by 60's mean is
+//           protected now: 0.442 at 120 and at 240, 0.438 at 144, never longer than that mean. For every player, a friend or an
+//           invader in this game too. It is asked of the animation that plays: nothing is left of it in the next one, as at 60.
 //   zoom    The telescope and the aim zoom by a step a frame for as long as the button is held: all the way in 0.33 s at 60, in
 //           0.08 s at 240. A single notch of the wheel is a whole step at any rate.
 //   aim     Aiming a bow and looking through the telescope take the mouse for a stick: how far it went in this frame, times a
@@ -86,14 +87,18 @@ inline float whole_frames(float seconds, float step) {
 }
 
 // An animation came from `before` to `now` in this frame, `part` of one of the game's own. An event holds in the frames that begin
-// before its end, so until one to two frames after it, by where the frames happen to lie. What the game's test is to be given for
-// `before`: it holds a frame of 60 less this one longer. On the mean it then ends half of that before 60's end by the animation's
-// clock, and lasts half of it longer than at 60 from the first protected frame: between the two, and inside what 60 gives. Seen in
-// the game, a roll's 0.433 s from its first protected frame: at 60 0.433 or 0.450, at 240 0.435 by the game alone, 0.446 to 0.450 so.
+// before its end. The ends are whole frames of 60, and whether the frame at the end itself still counts is a matter of the last
+// digit: seen in the game, a roll's 0.433 s from its first protected frame are 0.433 or 0.450 at 60, one as often as the other. So
+// kSixtiethMore of a frame of 60 is what they last longer on the mean. What the game's test is to be given for `before`, so that the
+// event holds in this frame too if that is over by then: a mend may give a player as much as 60 does on the mean, and where the frames
+// do not allow it a little less, never more. (A longer `before` for all alike, as a part of the frame's length, gave at 240 what 60
+// gives and at 144, where the frames lie otherwise, 3 ms more.) kSlack: of this frame. At 120 and 240 one ends at that very moment.
 // (The first frame of an animation, and one that begins anew, have nothing before them.)
+constexpr float kSixtiethMore = 0.5f, kSlack = 0.1f;
 inline float begun_as_at_60(float before, float now, float part) {
     const float way = now - before;
-    return part > 0.0f && part < 1.0f && before > 0.0f && way > 0.0f ? before - (way / part - way) : before;
+    if (!(part > 0.0f && part < 1.0f && before > 0.0f && way > 0.0f)) return before;
+    return before - (std::max)(kSixtiethMore / part - 1.0f + kSlack, 0.0f) * way;
 }
 
 // Has a sixtieth of a second become full in this step, which ends at `clock`? Every such line lies in one step, however long each is.
