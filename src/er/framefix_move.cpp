@@ -231,7 +231,7 @@ void on_lock_range(core::Regs& r) {
 // ---------------------------------------------------------------- rehit
 void on_rehit_time(core::Regs& r) {
     const float meant = field<float>(r.rdi, 0x08);
-    const float given = part(kRehit) > 0.0f ? whole_frames(meant) : meant;
+    const float given = part(kRehit) > 0.0f ? whole_frames(meant, g_step.load(std::memory_order_relaxed)) : meant;
     r.xmm2.f32[0] = given;
     core::jump_rva(r, addr::kRehitTime.rva + addr::kRehitTime.size);
     if (FPSU_DIAGNOSTICS && meant > 0.0f) {

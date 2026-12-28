@@ -17,7 +17,8 @@
 //   lock    The same for the lock-on's three ranges in an area with ranges of its own, by a tenth.
 //   rehit   An attack that stays (breath, poison, a burning floor) leaves its target alone for a time and hits again on the
 //           frame after that. Where the time is no whole number of 1/60 s the hits came sooner: every 0.07 s is every 5th
-//           frame at 60, 12 hits a second, and 14 at 240.
+//           frame at 60, 12 hits a second, and 14 at 240. The frame it ends on is the nearest one, so that no rate
+//           is more than half a frame off.
 //   zoom    The telescope and the aim zoom by a step a frame for as long as the button is held: all the way in 0.33 s at 60, in
 //           0.08 s at 240. A single notch of the wheel is a whole step at any rate.
 //   aim     Aiming a bow and looking through the telescope take the mouse for a stick: how far it went in this frame, times a
@@ -62,9 +63,10 @@ bool far_turn(float seconds, float off = 0.001f);
 inline float kept(float factor, float part) { return factor > 0.0f && factor < 1.0f ? std::pow(factor, part) : factor; }
 inline float share_of(float share, float part) { return share > 0.0f && share < 1.0f ? 1.0f - std::pow(1.0f - share, part) : share; }
 
-// A time that ends on a frame, as long as the game's own frames make it. (A little less: the sums of frames are not exact.)
-inline float whole_frames(float seconds) {
-    return seconds > 0.0f ? (std::max)(std::ceil(seconds * 60.0f - 0.01f), 1.0f) / 60.0f - 0.001f : seconds;
+// A time that ends on a frame, as long as the game's own frames make it: it ends on the one of ours, `step` long, that is the
+// nearest to that. (Not on the first after it: at 75 frames a second, and at 50, that is a sixth later.)
+inline float whole_frames(float seconds, float step) {
+    return seconds > 0.0f ? (std::max)(std::ceil(seconds * 60.0f - 0.01f), 1.0f) / 60.0f - 0.49f * step : seconds;
 }
 
 // A step a frame while a button is held: the first at once, the others by the time. The wheel is held for one frame a notch.
