@@ -140,6 +140,15 @@ void rounding() {
             worst = (std::max)(worst, off / meant);
         }
     }
+    // Short times in the longest steps there are: always a time (the game takes 0 for "over", 51D70D), and one frame at least.
+    for (const float life : {0.01f, 0.016f, 0.02f, 0.03f, 0.04f, 0.05f}) {
+        for (const float step : {1.0f / 20, 1.0f / 25, 1.0f / 30, 1.0f / 40, 1.0f / 240}) {
+            const float given = move::whole_frames(life, step);
+            check(given >= 0.001f && given <= life + kGameFrame, "a time of " + std::to_string(life) + " s in steps of " + std::to_string(step),
+                  "above 0, and at most one of the game's frames longer", given);
+        }
+    }
+    check(move::whole_frames(0.0f, 0.05f) == 0.0f, "no time", "stays 0", move::whole_frames(0.0f, 0.05f));
     std::printf("an attack that stays, 40 to 300 frames a second: its time is %.1f%% off at most\n", worst * 100);
 }
 }  // namespace

@@ -66,7 +66,8 @@ inline float share_of(float share, float part) { return share > 0.0f && share < 
 // A time that ends on a frame, as long as the game's own frames make it: it ends on the one of ours, `step` long, that is the
 // nearest to that. (Not on the first after it: at 75 frames a second, and at 50, that is a sixth later.)
 inline float whole_frames(float seconds, float step) {
-    return seconds > 0.0f ? (std::max)(std::ceil(seconds * 60.0f - 0.01f), 1.0f) / 60.0f - 0.49f * step : seconds;
+    if (!(seconds > 0.0f)) return seconds;
+    return (std::max)((std::max)(std::ceil(seconds * 60.0f - 0.01f), 1.0f) / 60.0f - 0.49f * step, 0.001f);  // (at least one frame)
 }
 
 // A step a frame while a button is held: the first at once, the others by the time. The wheel is held for one frame a notch.
