@@ -362,8 +362,11 @@ void tick(bool session) {
         if (told++ < 3) LOG_ERROR("[fps] The frame rate cap could not be changed: %s", core::last_error());
     }
     const uintptr_t f = flipper();
-    float step = 0, waits = kGameTarget;
-    if (f && core::read(f + kFlipperStep, &step) && core::read(f + kFlipperTarget, &waits)) framefix::tick(step, waits);
+    float step = 0, waits = kGameTarget, runs = 1.0f;
+    if (f && core::read(f + kFlipperStep, &step) && core::read(f + kFlipperTarget, &waits) && core::read(f + kFlipperSpeed, &runs)) {
+        if (!(runs > 0.0f)) runs = 1.0f;
+        framefix::tick(step * runs, waits * runs);  // (the world's time, DECA76: at twice the speed its frames are twice as long)
+    }
     const int percent = session ? 100 : g_speed.load(std::memory_order_relaxed);
     if (percent == 100 && !g_speed_ours) return;
     if (!f) return;

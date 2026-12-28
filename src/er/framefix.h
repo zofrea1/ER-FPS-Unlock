@@ -43,7 +43,8 @@ namespace framefix {
 // The game's main thread, before the game runs (framerate::early). Nothing is logged.
 void early();
 void set_on(bool yes);  // FrameFixes, before early()
-// The game's frame, on its main thread: its time, and the frame time that the game waits for.
+// The game's frame, on its main thread: its time, and the frame time that the game waits for. Both in the world's seconds: with
+// the game's speed (GameSpeed) in them, for the world's own steps have it.
 void tick(float step, float waits);
 // The start-up thread: what went in, into the log.
 void report();
