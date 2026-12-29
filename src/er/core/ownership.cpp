@@ -83,7 +83,8 @@ uintptr_t import_slot(const char* name) {
 [[noreturn]] void close_no_answer(const char* log_why) {
     close_game(log_why,
                PRODUCT_NAME_W L" is off, and has closed the game:\n\nSteam did not answer whether the signed-in "
-               L"account owns Elden Ring. Start Steam, sign in, and start " PRODUCT_THE_W L" again.\n\nSee "
+               L"account owns Elden Ring. Start Steam, sign in, and start " PRODUCT_THE_W L" again. If you have the game from your Steam "
+               L"Family, somebody else may be playing it now.\n\nSee "
                PRODUCT_LOG_W L" in the " PRODUCT_FOLDER_W L" folder.");
 }
 
@@ -173,7 +174,7 @@ bool __cdecl hk_init() {
     if (g_owned.load(std::memory_order_acquire)) return started;
     if (!started) {
         close_no_answer("Steam did not start for the game (SteamAPI_Init answered false: Steam is not running, or not "
-                        "signed in), so nobody can say whether the account owns Elden Ring");
+                        "signed in, or no copy of a Steam Family is free), so nobody can say whether the account owns Elden Ring");
     }
     decide("right after the game's SteamAPI_Init, before the game goes on", true,
            "Steam started for the game, but its ISteamApps and ISteamUtils interfaces are not there, so nobody can say "
