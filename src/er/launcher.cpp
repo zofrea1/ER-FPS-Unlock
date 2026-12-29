@@ -17,6 +17,12 @@
 //     Only a box, for a game that the DLL has just ended (refusal.h, said_text). Nothing is started.
 //   PrepareToCoop-ER.exe --dump PID TID POINTERS FOLDER      (diagnostics builds only)
 //     Writes the crashed game's whole memory (coop/fulldump.h).
+//
+// Compiled with LAUNCHER_SEAMLESS (the FPS Unlock's download only, build.bat: ER-FPS-Unlock-Seamless.exe) it starts the game
+// with Seamless Co-op as well, from the player's own installation: SeamlessCoop\ersc.dll in the game's folder is loaded
+// between 1 and 2, as Seamless Co-op's own launcher loads it (a thread of ours in the held process that calls LoadLibrary).
+// It comes first so that it finds the process as its own launcher would give it, and so that our DLL sees in its DllMain
+// whether a place in the game's code that it needs was changed. Not there, or not loaded: nothing is started.
 #include "product.h"
 #include "core/eac.h"
 #include "core/fulldump_write.h"
@@ -37,6 +43,10 @@ namespace {
 constexpr const wchar_t* kGame = L"eldenring.exe";
 constexpr const wchar_t* kDll = PRODUCT_DLL_PATH_W;
 constexpr const wchar_t* kAppId = L"1245620";
+#ifdef LAUNCHER_SEAMLESS
+constexpr const wchar_t* kSeamlessDll = L"SeamlessCoop\\ersc.dll";  // in the game's folder
+constexpr const wchar_t* kSeamlessName = L"ersc.dll";
+#endif
 constexpr DWORD kWaitMs = 120000;  // for the DLL's word: seconds as a rule; a slow disk or a virus scanner takes longer
 
 std::wstring g_result;  // --result
@@ -165,9 +175,10 @@ struct Block {
     }
 };
 
-// Loads `dll` into the held process and waits for its DllMain's word. Empty: the guards are in. The process has run
+// Loads `dll` (`whose`: for the messages) into the held process and waits until its DllMain is through. Empty: the thread
+// that loaded it has ended, `module` is the low half of the DLL's address, 0 when it was not loaded. The process has run
 // nothing but Windows' own loading of its DLLs until then: this thread is its first (the game has no TLS callbacks).
-std::string load_dll(HANDLE process, const std::wstring& dll, const Block& block) {
+std::string load_into(HANDLE process, const std::wstring& dll, const std::string& whose, DWORD wait_ms, DWORD* module) {
     const size_t bytes = (dll.size() + 1) * sizeof(wchar_t);
     void* there = VirtualAllocEx(process, nullptr, bytes, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     SIZE_T wrote = 0;
@@ -179,22 +190,29 @@ std::string load_dll(HANDLE process, const std::wstring& dll, const Block& block
         reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "LoadLibraryW")));
     const HANDLE thread = CreateRemoteThread(process, nullptr, 0, load, there, 0, nullptr);
     if (!thread) {
-        return "Windows did not let the launcher load " PRODUCT_THE " into the game (error " + std::to_string(GetLastError()) + ")";
+        return "Windows did not let the launcher load " + whose + " into the game (error " + std::to_string(GetLastError()) + ")";
     }
     const HANDLE both[] = {thread, process};
-    const DWORD which = WaitForMultipleObjects(2, both, FALSE, kWaitMs);
-    DWORD module = 0;
-    GetExitCodeThread(thread, &module);  // the low half of the DLL's address; 0: not loaded
+    const DWORD which = WaitForMultipleObjects(2, both, FALSE, wait_ms);
+    GetExitCodeThread(thread, module);
     CloseHandle(thread);
-    if (WaitForSingleObject(process, 0) == WAIT_OBJECT_0) {
+    if (WaitForSingleObject(process, 50) == WAIT_OBJECT_0) {  // (a process that ends is seen a moment after its threads)
         DWORD code = 0;
         GetExitCodeProcess(process, &code);
         char hex[16];
         std::snprintf(hex, sizeof(hex), "%08lX", code);
-        return std::string("the game ended while " PRODUCT_THE " was being loaded (code ") + hex + ")";
+        return "the game ended while " + whose + " was being loaded (code " + hex + ")";
     }
-    if (which == WAIT_TIMEOUT) return PRODUCT_THE "'s DLL gave no answer in two minutes";
-    if (which != WAIT_OBJECT_0) return "Windows could not wait for " PRODUCT_THE "'s DLL (error " + std::to_string(GetLastError()) + ")";
+    if (which == WAIT_TIMEOUT) return whose + "'s DLL gave no answer in two minutes";
+    if (which != WAIT_OBJECT_0) return "Windows could not wait for " + whose + "'s DLL (error " + std::to_string(GetLastError()) + ")";
+    return {};
+}
+
+// The same for our own DLL, and its word. Empty: the guards are in.
+std::string load_dll(HANDLE process, const std::wstring& dll, const Block& block) {
+    DWORD module = 0;
+    const std::string failed = load_into(process, dll, PRODUCT_THE, kWaitMs, &module);
+    if (!failed.empty()) return failed;
     const uint32_t state = block.view->state;
     MemoryBarrier();
     if (state == launch::kRefused) {
@@ -208,6 +226,33 @@ std::string load_dll(HANDLE process, const std::wstring& dll, const Block& block
     }
     return {};
 }
+
+#ifdef LAUNCHER_SEAMLESS
+bool has_module(DWORD process_id, const wchar_t* name) {
+    HANDLE snap = INVALID_HANDLE_VALUE;
+    for (int i = 0; i < 20 && snap == INVALID_HANDLE_VALUE; ++i) {  // (Windows asks for another try now and then)
+        if (i) Sleep(50);
+        snap = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, process_id);
+    }
+    if (snap == INVALID_HANDLE_VALUE) return false;
+    bool has = false;
+    MODULEENTRY32W e{};
+    e.dwSize = sizeof(e);
+    for (BOOL ok = Module32FirstW(snap, &e); ok && !has; ok = Module32NextW(snap, &e)) has = _wcsicmp(e.szModule, name) == 0;
+    CloseHandle(snap);
+    return has;
+}
+
+// Seamless Co-op's DLL, before ours. Its DllMain may take its time, or show a message of its own: no limit for it.
+std::string load_seamless(const PROCESS_INFORMATION& pi, const std::wstring& dll) {
+    DWORD module = 0;
+    const std::string failed = load_into(pi.hProcess, dll, "Seamless Co-op", INFINITE, &module);
+    if (!failed.empty()) return failed;
+    if (has_module(pi.dwProcessId, kSeamlessName)) return {};
+    return "Seamless Co-op's DLL (SeamlessCoop\\ersc.dll) could not be loaded into the game: a virus scanner may have blocked "
+           "it, the file is damaged, or it does not know this version of the game";
+}
+#endif
 
 int start(const std::wstring& game, const std::wstring& dll) {
     // As Steam would have it. SteamAppId also keeps the game's SteamAPI_RestartAppIfNecessary from asking Steam to start it
@@ -224,11 +269,21 @@ int start(const std::wstring& game, const std::wstring& dll) {
     }
     std::string why;
     bool resumed = false;
+#ifdef LAUNCHER_SEAMLESS
+    why = load_seamless(pi, folder + L"\\" + kSeamlessDll);
+    const bool only_seamless = !why.empty();
+    if (why.empty()) {
+#else
+    constexpr bool only_seamless = false;
     {
+#endif
         Block block;
         if (!block.make(pi.dwProcessId)) {
             why = "Windows gave the launcher no memory to share with the game";
         } else {
+#ifdef LAUNCHER_SEAMLESS
+            block.view->seamless = 1;
+#endif
             why = load_dll(pi.hProcess, dll, block);
         }
         if (why.empty()) {
@@ -243,6 +298,7 @@ int start(const std::wstring& game, const std::wstring& dll) {
     }
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
+    if (only_seamless) return fail_plain(why, "Try Seamless Co-op's own launcher, ersc_launcher.exe: if it does not start the game either, look for a newer Seamless Co-op");
     if (!why.empty()) return fail(why, refusal::not_started_text(why));
     write_result("started " + std::to_string(pi.dwProcessId) + "\n");
     return 0;
@@ -284,6 +340,13 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         return fail_plain("eldenring.exe was not found",
                           "Put " PRODUCT_EXE " and " "the " PRODUCT_FOLDER " folder" " into the game's Game folder, beside eldenring.exe");
     }
+#ifdef LAUNCHER_SEAMLESS
+    if (!is_file(folder_of(game) + L"\\" + kSeamlessDll)) {
+        return fail_plain("Seamless Co-op was not found: there is no SeamlessCoop\\ersc.dll in the game's Game folder",
+                          "This program starts the FPS Unlock together with Seamless Co-op, which is a mod of its own, by Yui. Install it "
+                          "first, or start ER-FPS-Unlock.exe to play without it");
+    }
+#endif
     if (core::eac::bootstrapper_runs()) {
         return fail_plain("Elden Ring is being started with Easy Anti-Cheat right now (start_protected_game.exe)",
                           "Close it first, then start " PRODUCT_THE);

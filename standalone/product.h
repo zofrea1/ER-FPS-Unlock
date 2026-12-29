@@ -13,8 +13,12 @@
 #define PRODUCT_DOES_NOT_START "The FPS Unlock does not start"
 #define PRODUCT_TAG ""  // before the log's lines of the start-up
 
+#ifdef LAUNCHER_SEAMLESS  // the second launcher: with Seamless Co-op (launcher.cpp, build.bat)
+#define PRODUCT_EXE "ER-FPS-Unlock-Seamless.exe"
+#else
 #define PRODUCT_EXE "ER-FPS-Unlock.exe"  // the launcher, beside eldenring.exe
 #define PRODUCT_EXE_W L"ER-FPS-Unlock.exe"
+#endif
 #define PRODUCT_FOLDER "FPSUnlock"  // its folder, with the DLL, the INI and the log
 #define PRODUCT_FOLDER_W L"FPSUnlock"
 #define PRODUCT_DLL "er_fps_unlock.dll"
@@ -31,7 +35,7 @@
 #define PRODUCT_LAUNCH_BLOCK_W L"Local\\ERFPSUnlock-%lu"
 #define PRODUCT_REFUSED "refused-by-er-fps-unlock"  // the server name the game's login gets (core/cutoff.cpp)
 
-#define PRODUCT_SPEED_HINT_W TR(L"How fast the game runs, in percent.")
+#define PRODUCT_SPEED_HINT_W TR(L"How fast the game runs, in percent. Beside Seamless Co-op it is always the game's own.")
 
 // INI keys whose values are text a player makes up: taken as they stand (settings.h).
 constexpr const char* kProductTextKeys[] = {"testfolder", nullptr};

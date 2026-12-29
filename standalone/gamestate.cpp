@@ -4,6 +4,7 @@
 
 #include "addr.h"
 #include "core/hook.h"
+#include "launch.h"
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -43,6 +44,7 @@ bool loading() {
     return asked || runs;
 }
 
-bool in_company() { return false; }  // cut off from the game's servers there are no sessions
+// Cut off from the game's servers there are no sessions but Seamless Co-op's: beside it, others may always be there.
+bool in_company() { return launch::seamless(); }
 
 }  // namespace core::gamestate

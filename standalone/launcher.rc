@@ -1,7 +1,15 @@
-// Resources of ER-FPS-Unlock.exe. build.bat compiles this from the repository root.
+// Resources of ER-FPS-Unlock.exe and ER-FPS-Unlock-Seamless.exe. build.bat compiles this from the repository root.
 #include <winver.h>
 #include "version.h"
 #include "ptc_build.h"  // build\obj: PTC_VERSION_NUMS from version.h
+
+#ifdef LAUNCHER_SEAMLESS
+#define FILE_NAME "ER-FPS-Unlock-Seamless"
+#define FILE_WHAT "Elden Ring FPS Unlock: the launcher, with Seamless Co-op"
+#else
+#define FILE_NAME "ER-FPS-Unlock"
+#define FILE_WHAT "Elden Ring FPS Unlock: the launcher"
+#endif
 
 VS_VERSION_INFO VERSIONINFO
 FILEVERSION PTC_VERSION_NUMS
@@ -17,11 +25,11 @@ BEGIN
         BLOCK "040904B0"
         BEGIN
             VALUE "CompanyName", "zofrea1"
-            VALUE "FileDescription", "Elden Ring FPS Unlock: the launcher"
+            VALUE "FileDescription", FILE_WHAT
             VALUE "FileVersion", ER_FPS_UNLOCK_VERSION
-            VALUE "InternalName", "ER-FPS-Unlock"
+            VALUE "InternalName", FILE_NAME
             VALUE "LegalCopyright", "Copyright (C) 2026 zofrea1. GPL-3.0-or-later."
-            VALUE "OriginalFilename", "ER-FPS-Unlock.exe"
+            VALUE "OriginalFilename", FILE_NAME ".exe"
             VALUE "ProductName", "Elden Ring FPS Unlock"
             VALUE "ProductVersion", ER_FPS_UNLOCK_VERSION
         END

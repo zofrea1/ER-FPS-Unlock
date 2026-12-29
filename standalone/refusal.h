@@ -11,10 +11,10 @@ namespace refusal {
 constexpr const char* kPlayNormally = "To play normally: close the game and start Elden Ring from Steam, as always.";
 constexpr const char* kSeeLog = "See ER-FPS-Unlock.log in the FPSUnlock folder.";
 
-// The FPS Unlock is off for a run. `why`: one sentence, without its full stop.
-inline std::string text(const std::string& why) {
+// The FPS Unlock is off for a run. `why`: one sentence, without its full stop. `seamless`: Seamless Co-op is in the game.
+inline std::string text(const std::string& why, bool seamless = false) {
     return "The FPS Unlock is off for this run: the game runs as it is, at 60 frames a second.\n\nWhy: " + why +
-           ".\n\nThe game stays cut off from FromSoftware's servers for this run.\n\n" + kPlayNormally + "\n\n" + kSeeLog;
+           "." + (seamless ? "\n\nSeamless Co-op goes on without it." : "") + "\n\nThe game stays cut off from FromSoftware's servers for this run.\n\n" + kPlayNormally + "\n\n" + kSeeLog;
 }
 
 // The launcher's box when it ended the game before its first instruction.

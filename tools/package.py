@@ -23,7 +23,7 @@ with open(os.path.join(ROOT, "standalone", "version.h"), encoding="utf-8") as f:
     GAME, VERSION = re.search(r'define (ER|DS3)_FPS_UNLOCK_VERSION "([0-9.]+)"', f.read()).groups()
 NAME = GAME + "-FPS-Unlock"
 if GAME == "ER":
-    BINARIES = ["ER-FPS-Unlock.exe", "FPSUnlock/er_fps_unlock.dll"]
+    BINARIES = ["ER-FPS-Unlock.exe", "ER-FPS-Unlock-" + "Seam" + "less.exe", "FPSUnlock/er_fps_unlock.dll"]
     INI = "FPSUnlock/ER-FPS-Unlock.ini"
     SCRIPTS = {"launch_elden_ring.sh": "linux/launch_elden_ring.sh"}  # for Linux and the Steam Deck
 else:
@@ -163,8 +163,10 @@ def check(path):
             finding(f"README.md: {key}'s default is given as {default!r}, the INI has {value!r}")
     for name in OURS:
         text = held[name].decode("utf-8-sig")
+        # The other mod's name, spelled as it is, its folder and our program for it: the only uses of the word.
+        others = re.sub("Seam" + r"less(?: Co-op|Coop(?=\\)|\.exe)", "", text)
         for bad in ("seam" + "less", "what's new", "what\u2019s new", "Luke" + "Yui"):
-            if bad.lower() in text.lower():
+            if bad.lower() in others.lower():
                 finding(f"{name}: {bad!r} is in it")
         for c in sorted(set(text)):
             if ord(c) >= 0x2190 and not 0x3000 <= ord(c) < 0xD7B0:

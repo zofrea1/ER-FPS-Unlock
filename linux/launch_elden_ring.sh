@@ -6,7 +6,7 @@
 # the controller, the touchscreen, a mouse or a keyboard.
 #
 #   A  Prepare to Co-op
-#   X  Seamless Co-op
+#   X  Seamless Co-op (with the Elden Ring FPS Unlock, if that is installed)
 #   Y  the normal game without Easy Anti-Cheat: offline (with the Elden Ring FPS Unlock, if that is installed)
 #   B  the normal game with Easy Anti-Cheat: online, as Steam starts it
 #
@@ -19,6 +19,7 @@
 ptc_exe='PrepareToCoop-ER.exe'
 ptc_dir='PrepareToCoop'
 seamless_exe='ersc_launcher.exe'
+seamless_fps_exe='ER-FPS-Unlock-Seamless.exe' # the FPS Unlock's program that starts Seamless Co-op too
 fps_exe='ER-FPS-Unlock.exe'
 bare_exe='eldenring.exe'
 
@@ -250,7 +251,14 @@ send_log "$began" 0 "started; $found; the menu is not answered yet" >/dev/null 2
 
 choices=()
 first=b # when the menu is closed, or cannot be shown
-[ -f "$seamless_exe" ] && first=x && choices+=('x|Seamless Co-op')
+if [ -f "$seamless_fps_exe" ] && [ -f SeamlessCoop/ersc.dll ]; then
+  first=x
+  choices+=('x|Seamless Co-op, with the FPS Unlock')
+  seamless_exe="$seamless_fps_exe"
+elif [ -f "$seamless_exe" ]; then
+  first=x
+  choices+=('x|Seamless Co-op')
+fi
 [ -f "$ptc_exe" ] && first=a && choices=('a|Prepare to Co-op' "${choices[@]}")
 if [ -f "$fps_exe" ]; then
   choices+=('y|FPS Unlock (offline, without Easy Anti-Cheat)')

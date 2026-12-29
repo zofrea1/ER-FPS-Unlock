@@ -93,8 +93,8 @@
 > Game speed
 = ゲーム速度
 
-> How fast the game runs, in percent.
-= ゲームの速さ (%) です。
+> How fast the game runs, in percent. Beside Seamless Co-op it is always the game's own.
+= ゲームの速さ (%) です。Seamless Co-op と一緒に使うときは、常にゲーム本来の速さになります。
 
 > Rune Arcs from golden-eyed enemies
 = 金色の目の敵から「ルーンの弧」

@@ -93,8 +93,8 @@
 > Game speed
 = 게임 속도
 
-> How fast the game runs, in percent.
-= 게임이 진행되는 속도(백분율)입니다.
+> How fast the game runs, in percent. Beside Seamless Co-op it is always the game's own.
+= 게임이 진행되는 속도(백분율)입니다. Seamless Co-op과 함께 쓰면 언제나 게임 본래의 속도입니다.
 
 > Rune Arcs from golden-eyed enemies
 = 금빛 눈의 적이 룬의 호를 떨어뜨림

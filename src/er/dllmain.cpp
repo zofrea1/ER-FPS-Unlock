@@ -54,6 +54,7 @@
 namespace {
 
 HMODULE g_self = nullptr;
+bool g_seamless = false;
 
 // Whether this process is the game, by its file's name, however long its path is.
 bool process_is_game() {
@@ -159,6 +160,8 @@ void early() {
 
 }  // namespace
 
+bool launch::seamless() { return g_seamless; }
+
 BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID) {
     if (reason != DLL_PROCESS_ATTACH) return TRUE;
     g_self = instance;
@@ -172,6 +175,7 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID) {
         return TRUE;
     }
     if (!block) return FALSE;  // not the launcher's process: nothing is done in it
+    g_seamless = block->seamless == 1;
     dsr_extension()->attach(instance, &early);
     const char* not_guarded = extension_not_guarded();
     if (not_guarded[0]) {

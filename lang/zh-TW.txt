@@ -93,8 +93,8 @@
 > Game speed
 = 遊戲速度
 
-> How fast the game runs, in percent.
-= 遊戲進行的速度，以百分比表示。
+> How fast the game runs, in percent. Beside Seamless Co-op it is always the game's own.
+= 遊戲進行的速度，以百分比表示。與 Seamless Co-op 一起使用時，一律為遊戲原本的速度。
 
 > Rune Arcs from golden-eyed enemies
 = 金眼敵人掉落盧恩彎弧

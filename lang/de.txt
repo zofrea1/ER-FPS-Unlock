@@ -93,8 +93,8 @@
 > Game speed
 = Spielgeschwindigkeit
 
-> How fast the game runs, in percent.
-= Wie schnell das Spiel läuft, in Prozent.
+> How fast the game runs, in percent. Beside Seamless Co-op it is always the game's own.
+= Wie schnell das Spiel läuft, in Prozent. Zusammen mit Seamless Co-op läuft es immer so schnell wie sonst.
 
 > Rune Arcs from golden-eyed enemies
 = Runenbögen von Gegnern mit goldenen Augen

@@ -2,9 +2,9 @@
 
 A higher frame rate for Elden Ring, with what the game counts in frames put right, faster loads and a settings page in the game.
 
-**This mod is for offline play.** Its launcher starts the game without Easy Anti-Cheat and keeps it away from FromSoftware's servers, so there are no summons, messages or invasions while it is on. For playing with friends there is Prepare to Co-op for Elden Ring, which has all of this built in.
+**This mod is for offline play.** Its launcher starts the game without Easy Anti-Cheat and keeps it away from FromSoftware's servers, so there are no summons, messages or invasions while it is on. For playing with friends there is Prepare to Co-op for Elden Ring, which has all of this built in. If you play with Seamless Co-op by Yui, a second start program brings the two together: see [With Seamless Co-op](#with-seamless-co-op).
 
-**Both mods can be installed at the same time.** Each has its own start program and its own folder, and only the one you start is loaded: `ER-FPS-Unlock.exe` for your normal characters with a higher frame rate, `PrepareToCoop-ER.exe` for the co-op with its own characters. (For Dark Souls and Dark Souls III it is one or the other, because the two mods have the same file name there.)
+**Both mods can be installed at the same time.** Each has its own start program and its own folder, and only the one you start is loaded: `ER-FPS-Unlock.exe` for your normal characters with a higher frame rate, `PrepareToCoop-ER.exe` for the co-op with its own characters. A third way is `ER-FPS-Unlock-Seamless.exe`, for Seamless Co-op with the FPS Unlock. (For Dark Souls and Dark Souls III it is one or the other, because the two mods have the same file name there.)
 
 ## What it does
 
@@ -65,10 +65,10 @@ Elden Ring's speed is not tied to the frame rate: the game measures its steps it
 
 ## Install
 
-1. Unpack the download into the game's `Game` folder, beside `eldenring.exe`: `ER-FPS-Unlock.exe` and the folder `FPSUnlock`.
+1. Unpack the download into the game's `Game` folder, beside `eldenring.exe`: `ER-FPS-Unlock.exe`, `ER-FPS-Unlock-Seamless.exe` and the folder `FPSUnlock`.
 2. Start `ER-FPS-Unlock.exe` with Steam running.
 
-Your characters are your usual ones. To play normally, start Elden Ring from Steam as always: nothing of this mod is loaded then. To remove the mod, delete the two.
+Your characters are your usual ones. To play normally, start Elden Ring from Steam as always: nothing of this mod is loaded then. To remove the mod, delete the three.
 
 Why a launcher of its own: Steam starts the game with Easy Anti-Cheat, and with that no mod may be loaded. `ER-FPS-Unlock.exe` starts the game without it. There is no DLL in the game's folder that a normal start could find.
 
@@ -76,11 +76,25 @@ Why a launcher of its own: Steam starts the game with Easy Anti-Cheat, and with 
 
 `/bin/bash ./launch_elden_ring.sh %command%`
 
-From then on *Play* asks what to start: this mod (**Y**), or the normal game online (**B**). It works in Game Mode with the controller or the touchscreen. A co-op mod that is installed is offered as well.
+From then on *Play* asks what to start: this mod (**Y**), or the normal game online (**B**). It works in Game Mode with the controller or the touchscreen. A co-op mod that is installed is offered as well: Prepare to Co-op (**A**), and Seamless Co-op (**X**), which then runs with the FPS Unlock.
 
-What was tested: this mod by itself on one PC with Windows 11; the same frame rate part inside Prepare to Co-op on three PCs, and on a Steam Deck at about 40 frames a second. Whole playthroughs and other mods have not been tested, and the Rune Arcs from golden-eyed enemies have not been tried in the game yet.
+What was tested: this mod by itself on one PC with Windows 11; the same frame rate part inside Prepare to Co-op on three PCs, and on a Steam Deck at about 40 frames a second. Whole playthroughs and other mods have not been tested, Seamless Co-op among them, and the Rune Arcs from golden-eyed enemies have not been tried in the game yet.
 
 It knows version 2.7.2.0 of the game. With another version the game runs as it is, and a message says so.
+
+## With Seamless Co-op
+
+`ER-FPS-Unlock-Seamless.exe` starts the game with the FPS Unlock and with Seamless Co-op by Yui. Install Seamless Co-op first, as its own page says: the program loads `SeamlessCoop\ersc.dll` from your `Game` folder, and nothing of Seamless Co-op is in this download. When the file is not there, a message says so and the game does not start. `ER-FPS-Unlock.exe` never loads Seamless Co-op, and Seamless Co-op's own launcher never loads the FPS Unlock.
+
+- The frame rate, the timing, HDR in a window, the faster loads, the Rune Arcs and the settings page are the same. Each player has what they have installed: friends without the FPS Unlock can play with you, and only your own golden-eyed enemies leave you Rune Arcs.
+- `GameSpeed` does not count: the game keeps its own speed, as others may be in your world.
+- Your characters are the ones Seamless Co-op keeps in a save of its own. The FPS Unlock does not touch any save.
+- The game stays away from FromSoftware's servers here too. Seamless Co-op does not use them.
+- The game's protection is left to Seamless Co-op, and so is the way the game closes: the crash of the game's own at closing is not mended there.
+- If your Seamless Co-op changes the game where the FPS Unlock needs it, the FPS Unlock is off for that run. A message says so, and Seamless Co-op goes on.
+- Mod loaders such as me3 are not covered: started by one of them, the game runs without the FPS Unlock.
+
+It was made for Seamless Co-op as it was in December 2026, and has not been played with it yet.
 
 ## Settings
 
@@ -94,7 +108,7 @@ Press **F1**, or **Y** on a controller in the pause menu. The page writes what y
 | `FasterLoads` | `true` | Loading screens end sooner. |
 | `SkipIntro` | `true` | Straight to the title screen. |
 | `FieldOfView` | `100` | In percent of the game's own, 50 to 200. |
-| `GameSpeed` | `100` | In percent, 10 to 500. |
+| `GameSpeed` | `100` | In percent, 10 to 500. Beside Seamless Co-op it is always the game's own. |
 | `GoldenEyesRuneArc` | `true` | An enemy whose eyes glow gold may also drop a Rune Arc. |
 | `SettingsMenu`, `SettingsMenuKey` | `true`, `F1` | The settings page, and its key: F1 to F12, or none. |
 | `Language` | `auto` | The page's language: the game's, or a language's name in English. |

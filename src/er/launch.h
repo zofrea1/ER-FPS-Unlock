@@ -12,6 +12,9 @@
 //
 // The two share one small block of memory, named after the new process's id. The launcher makes it before it loads the
 // DLL. A DLL that does not find it is in a process that is not the launcher's, and does nothing at all.
+//
+// The FPS Unlock by itself has a second launcher (LAUNCHER_SEAMLESS, launcher.cpp) that loads Seamless Co-op's DLL into the
+// process first; `seamless` says so.
 
 #include "product.h"
 
@@ -34,12 +37,15 @@ struct Shared {
     uint32_t magic;
     uint32_t version;
     volatile uint32_t state;  // State
-    uint32_t reserved;
+    uint32_t seamless;        // 1: Seamless Co-op's DLL is in the process already, loaded by the launcher
     char why[480];            // UTF-8, one sentence without its full stop
 };
 
 inline void shared_name(unsigned long process_id, wchar_t* out, size_t size) {
     _snwprintf_s(out, size, _TRUNCATE, PRODUCT_LAUNCH_BLOCK_W, process_id);
 }
+
+// The DLL's own (dllmain.cpp): what `seamless` said.
+bool seamless();
 
 }  // namespace launch
