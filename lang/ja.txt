@@ -95,3 +95,9 @@
 
 > How fast the game runs, in percent.
 = ゲームの速さ (%) です。
+
+> Rune Arcs from golden-eyed enemies
+= 金色の目の敵から「ルーンの弧」
+
+> On: an enemy whose eyes glow gold may also drop a Rune Arc. The chance is 50% at 100 item discovery, and more with more.
+= オン：目が金色に光る敵が「ルーンの弧」も落とすことがあります。確率は発見力 100 で 50%、発見力が高いほど上がります。

@@ -95,3 +95,9 @@
 
 > How fast the game runs, in percent.
 = La velocità del gioco, in percentuale.
+
+> Rune Arcs from golden-eyed enemies
+= Saette runiche dai nemici con gli occhi dorati
+
+> On: an enemy whose eyes glow gold may also drop a Rune Arc. The chance is 50% at 100 item discovery, and more with more.
+= Sì: un nemico i cui occhi brillano d'oro può lasciare anche una Saetta runica. La probabilità è del 50% con Scoperta 100, e cresce con essa.

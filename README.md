@@ -18,6 +18,7 @@ The game holds 60 frames a second and switches every display to 60 Hz in fullscr
 - **No logos at the start** (`SkipIntro`): the game goes straight to its title screen, at the start and when you return to it.
 - **A crash of the game's own as it closes is mended**: with the Shadow of the Erdtree DLC the game could end with an error after everything was saved.
 - **Field of view** and **game speed**, in percent.
+- **Rune Arcs from golden-eyed enemies** (`GoldenEyesRuneArc`): some enemies' eyes glow gold, and they give five times the runes. With the mod such an enemy may also drop a Rune Arc, beside what it drops anyway. The chance is 50% at 100 item discovery, 60% at 150, 67% at 200 and 80% at 400. Golden eyes are rare: about half of all enemies can have them, most of those with a chance of 1 in 200 and some with 1 in 100, thrown anew each time the enemies come back. If the whole world stood there at once, about 51 enemies of the base game and 24 in the Land of Shadow would have them.
 
 ## What it puts right
 
@@ -77,7 +78,7 @@ Why a launcher of its own: Steam starts the game with Easy Anti-Cheat, and with 
 
 From then on *Play* asks what to start: this mod (**Y**), or the normal game online (**B**). It works in Game Mode with the controller or the touchscreen. A co-op mod that is installed is offered as well.
 
-What was tested: this mod by itself on one PC with Windows 11; the same frame rate part inside Prepare to Co-op on three PCs, and on a Steam Deck at about 40 frames a second. Whole playthroughs and other mods have not been tested.
+What was tested: this mod by itself on one PC with Windows 11; the same frame rate part inside Prepare to Co-op on three PCs, and on a Steam Deck at about 40 frames a second. Whole playthroughs and other mods have not been tested, and the Rune Arcs from golden-eyed enemies have not been tried in the game yet.
 
 It knows version 2.7.2.0 of the game. With another version the game runs as it is, and a message says so.
 
@@ -94,6 +95,7 @@ Press **F1**, or **Y** on a controller in the pause menu. The page writes what y
 | `SkipIntro` | `true` | Straight to the title screen. |
 | `FieldOfView` | `100` | In percent of the game's own, 50 to 200. |
 | `GameSpeed` | `100` | In percent, 10 to 500. |
+| `GoldenEyesRuneArc` | `true` | An enemy whose eyes glow gold may also drop a Rune Arc. |
 | `SettingsMenu`, `SettingsMenuKey` | `true`, `F1` | The settings page, and its key: F1 to F12, or none. |
 | `Language` | `auto` | The page's language: the game's, or a language's name in English. |
 

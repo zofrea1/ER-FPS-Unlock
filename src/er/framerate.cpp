@@ -8,6 +8,7 @@
 #include "core/hook.h"
 #include "core/once.h"
 #include "framefix.h"
+#include "goldeneyes.h"
 #include "hdr.h"
 #include "lang.h"  // TR, in PRODUCT_SPEED_HINT_W
 #include "loadspeed.h"
@@ -226,6 +227,7 @@ void apply_vsync(const char* v) { g_vsync = inivalue::yes_no("VSync", settings_v
 void apply_loads(const char* v) { loadspeed::set_on(inivalue::yes_no("FasterLoads", settings_value(v), true, nullptr)); }
 void apply_fov(const char* v) { g_fov = choice("FieldOfView", v, kFov, 100); }
 void apply_speed(const char* v) { g_speed = choice("GameSpeed", v, kSpeed, 100); }
+void apply_golden(const char* v) { goldeneyes::set_on(inivalue::yes_no("GoldenEyesRuneArc", settings_value(v), true, nullptr)); }
 
 // Close together up to 90, for a handheld (a Steam Deck's display runs at 40 to 90 Hz): the arrows repeat while held. The INI
 // takes every whole number.
@@ -267,6 +269,8 @@ const SettingsMenuRow kRows[] = {
     {"FieldOfView", L"Field of view", L"How wide the camera sees, in percent of the game's own.", kFovChoices,
      _countof(kFovChoices), &apply_fov, false, nullptr, "100"},
     {"GameSpeed", L"Game speed", PRODUCT_SPEED_HINT_W, kSpeedChoices, _countof(kSpeedChoices), &apply_speed, false, nullptr, "100"},
+    {"GoldenEyesRuneArc", L"Rune Arcs from golden-eyed enemies", L"On: an enemy whose eyes glow gold may also drop a Rune Arc. The "
+     L"chance is 50% at 100 item discovery, and more with more.", kOnOff, _countof(kOnOff), &apply_golden, false},
 };
 
 void read_ini(const wchar_t* dll_path) {
@@ -281,6 +285,7 @@ void read_ini(const wchar_t* dll_path) {
         if (key == "skipintro") g_skip_intro = inivalue::yes_no("SkipIntro", val, true, &g_notes);
         if (key == "fieldofview") whole("FieldOfView", kFov, g_fov);
         if (key == "gamespeed") whole("GameSpeed", kSpeed, g_speed);
+        if (key == "goldeneyesrunearc") goldeneyes::set_on(inivalue::yes_no("GoldenEyesRuneArc", val, true, &g_notes));
         if (key == "framefixes") framefix::set_on(inivalue::yes_no("FrameFixes", val, true, &g_notes));  // (hidden)
     });
 }
@@ -326,6 +331,7 @@ void early(const wchar_t* dll_path) {
                core::redirect_call(addr::kCameraFovCall, addr::kCameraFov, reinterpret_cast<const void*>(&hk_camera_fov));
     if (!g_fov_in) g_fov_why = core::last_error();
     framefix::early();
+    goldeneyes::early();
     if (g_skip_intro) {
         // The game has a way round the logos and never takes it. Both ways go on to the same step of the title, and the
         // logos' own way only shows its five windows first. Counts for each return to the title as well.
@@ -349,6 +355,7 @@ void install(bool page) {
     if (!g_start_in) LOG_ERROR("[fps] The fullscreen refresh rate (the start) is NOT in: %s", g_start_why.c_str());
     if (!g_fov_in) LOG_ERROR("[fps] The field of view is NOT in: %s", g_fov_why.c_str());
     framefix::report();
+    goldeneyes::report();
     hdr::report();
     if (page) settingspage_add_page(L"Frame rate", kRows, _countof(kRows));
 }
@@ -385,7 +392,7 @@ uint32_t interval(uint32_t games) {
 }
 
 bool command(const char* line, char* reply, unsigned size) {
-    if (framefix::command(line, reply, size) || loadspeed::command(line, reply, size) || hdr::command(line, reply, size)) return true;
+    if (framefix::command(line, reply, size) || loadspeed::command(line, reply, size) || hdr::command(line, reply, size) || goldeneyes::command(line, reply, size)) return true;
     if (!FPSU_DIAGNOSTICS || std::strncmp(line, "fps", 3) != 0 || (line[3] && line[3] != ' ')) return false;
     char key[32] = "", value[32] = "";
     const int n = std::sscanf(line + 3, "%31s %31s", key, value);

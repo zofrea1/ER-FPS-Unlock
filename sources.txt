@@ -8,6 +8,7 @@ src\er\framerate.cpp
 src\er\framefix_move.cpp
 src\er\framefix.cpp
 src\er\framefix_look.cpp
+src\er\goldeneyes.cpp
 src\er\hdr.cpp
 src\er\loadspeed.cpp
 src\er\startfault.cpp

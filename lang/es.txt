@@ -95,3 +95,9 @@
 
 > How fast the game runs, in percent.
 = A qué velocidad va el juego, en porcentaje.
+
+> Rune Arcs from golden-eyed enemies
+= Arcos rúnicos de enemigos de ojos dorados
+
+> On: an enemy whose eyes glow gold may also drop a Rune Arc. The chance is 50% at 100 item discovery, and more with more.
+= Activado: un enemigo cuyos ojos brillan en dorado también puede soltar un Arco rúnico. La probabilidad es del 50 % con 100 de Descubrimiento, y sube con él.

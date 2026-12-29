@@ -95,3 +95,9 @@
 
 > How fast the game runs, in percent.
 = 게임이 진행되는 속도(백분율)입니다.
+
+> Rune Arcs from golden-eyed enemies
+= 금빛 눈의 적이 룬의 호를 떨어뜨림
+
+> On: an enemy whose eyes glow gold may also drop a Rune Arc. The chance is 50% at 100 item discovery, and more with more.
+= 켜짐: 눈이 금빛으로 빛나는 적이 룬의 호도 떨어뜨릴 수 있습니다. 확률은 발견력 100에서 50%이며, 발견력이 높을수록 올라갑니다.

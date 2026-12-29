@@ -95,3 +95,9 @@
 
 > How fast the game runs, in percent.
 = С какой скоростью идет игра, в процентах.
+
+> Rune Arcs from golden-eyed enemies
+= Рунические дуги с золотоглазых врагов
+
+> On: an enemy whose eyes glow gold may also drop a Rune Arc. The chance is 50% at 100 item discovery, and more with more.
+= Вкл.: враг, чьи глаза светятся золотом, может оставить и Руническую дугу. Шанс 50 % при Удаче 100 и растёт вместе с ней.

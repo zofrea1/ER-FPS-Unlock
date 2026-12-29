@@ -95,3 +95,9 @@
 
 > How fast the game runs, in percent.
 = Jak szybko działa gra, w procentach.
+
+> Rune Arcs from golden-eyed enemies
+= Łuki runiczne od wrogów o złotych oczach
+
+> On: an enemy whose eyes glow gold may also drop a Rune Arc. The chance is 50% at 100 item discovery, and more with more.
+= WŁ.: wróg, którego oczy świecą na złoto, może też upuścić Łuk runiczny. Szansa wynosi 50% przy Odkrywaniu 100 i rośnie wraz z nim.

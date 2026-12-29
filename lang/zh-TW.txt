@@ -95,3 +95,9 @@
 
 > How fast the game runs, in percent.
 = 遊戲進行的速度，以百分比表示。
+
+> Rune Arcs from golden-eyed enemies
+= 金眼敵人掉落盧恩彎弧
+
+> On: an enemy whose eyes glow gold may also drop a Rune Arc. The chance is 50% at 100 item discovery, and more with more.
+= 開啟：眼睛發出金光的敵人也可能掉落「盧恩彎弧」。觀察力為 100 時機率為 50%，觀察力越高機率越大。

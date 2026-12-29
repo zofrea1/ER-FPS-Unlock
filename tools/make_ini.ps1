@@ -46,6 +46,10 @@ FieldOfView = 100
 # How fast the game runs, in percent (10 to 500).
 GameSpeed = 100
 
+# true = an enemy whose eyes glow gold may also drop a Rune Arc, besides the five times as many
+# runes it gives anyway. The chance is 50% at 100 item discovery, 60% at 150 and 67% at 200.
+GoldenEyesRuneArc = true
+
 [Settings]
 # The settings page in the game: this key, or Y on a controller in the pause menu.
 # SettingsMenu = false turns the page off. SettingsMenuKey: F1 to F12, or none.
