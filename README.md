@@ -6,6 +6,8 @@ A higher frame rate for Elden Ring, with what the game counts in frames put righ
 
 **Both mods can be installed at the same time.** Each has its own start program and its own folder, and only the one you start is loaded: `ER-FPS-Unlock.exe` for your normal characters with a higher frame rate, `PrepareToCoop-ER.exe` for the co-op with its own characters. A third way is `ER-FPS-Unlock-Seamless.exe`, for Seamless Co-op with the FPS Unlock. (For Dark Souls and Dark Souls III it is one or the other, because the two mods have the same file name there.)
 
+**Questions or bug reports?** Join the [Discord server](https://discord.gg/qc2KFghCkw).
+
 ## What it does
 
 The game holds 60 frames a second and switches every display to 60 Hz in fullscreen. The page *Frame rate* of the settings, and `[FPSUnlock]` in the settings file, change that:
