@@ -59,6 +59,28 @@ def strings(data):
         yield m.group().decode("utf-16-le")
 
 
+def without_code(data):
+    """A program's bytes with its machine code blanked: no text of ours lies there, and among a megabyte of
+    instructions a few bytes can look like an e-mail address by chance ('d@85.LX' was a compare and a jump)."""
+    if data[:2] != b"MZ":
+        return data
+    out = bytearray(data)
+    pe = int.from_bytes(data[0x3C:0x40], "little")
+    first = pe + 24 + int.from_bytes(data[pe + 20:pe + 22], "little")
+    for i in range(int.from_bytes(data[pe + 6:pe + 8], "little")):
+        head = data[first + 40 * i:first + 40 * i + 40]
+        size, start = int.from_bytes(head[16:20], "little"), int.from_bytes(head[20:24], "little")
+        if int.from_bytes(head[36:40], "little") & 0x20000000:  # may be executed
+            out[start:start + size] = bytes(size)
+    return bytes(out)
+
+
+def mail(name, texts):
+    for s in texts:
+        for m in re.finditer(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}", s):
+            finding(f"{name}: an e-mail address: {m.group()!r}")
+
+
 def personal(name, texts):
     names = {os.environ.get("USERNAME", ""), os.environ.get("COMPUTERNAME", ""),
              os.path.basename(os.path.expanduser("~"))}
@@ -72,9 +94,6 @@ def personal(name, texts):
                 finding(f"{name}: a path: {s[:160]!r}")
         if re.search(r"(?<!\d)7656119\d{10}(?!\d)", s):
             finding(f"{name}: a Steam id: {s[:120]!r}")
-        for m in re.finditer(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}", s):
-            if name in OURS or name in BINARIES:
-                finding(f"{name}: an e-mail address: {m.group()!r}")
 
 
 def make(path):
@@ -106,7 +125,10 @@ def check(path):
         if name in SCRIPTS and b"\r" in data:
             finding(f"{name}: Windows' line ends, bash cannot run it")
         if name not in BINARIES:
-            personal(name, data.decode("utf-8", "replace").splitlines())
+            lines = data.decode("utf-8", "replace").splitlines()
+            personal(name, lines)
+            if name in OURS:
+                mail(name, lines)
             continue
         texts = list(strings(data))
         low = "\n".join(texts).lower()
@@ -116,6 +138,7 @@ def check(path):
         if VERSION.encode("utf-16-le") not in data:
             finding(f"{name}: version {VERSION} is not in its resources")
         personal(name, texts)
+        mail(name, strings(without_code(data)))
 
     ini = held[INI].decode("utf-8-sig")
     readme = held["README.md"].decode("utf-8")
