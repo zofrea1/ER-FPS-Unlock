@@ -163,8 +163,8 @@ def check(path):
             finding(f"README.md: {key}'s default is given as {default!r}, the INI has {value!r}")
     for name in OURS:
         text = held[name].decode("utf-8-sig")
-        # The other mod's name, spelled as it is, its folder and our program for it: the only uses of the word.
-        others = re.sub("Seam" + r"less(?: Co-op|Coop(?=\\)|\.exe)", "", text)
+        # The other mod's name, spelled as it is, its folder, our program for it and the link to its section: the only uses.
+        others = re.sub("Seam" + r"less(?: Co-op|Coop(?=\\)|\.exe)|(?<=\(#with-)seam" + "less(?=-co-op)", "", text)
         for bad in ("seam" + "less", "what's new", "what\u2019s new", "Luke" + "Yui"):
             if bad.lower() in others.lower():
                 finding(f"{name}: {bad!r} is in it")
