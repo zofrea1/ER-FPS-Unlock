@@ -2,7 +2,9 @@
 
 A higher frame rate for Elden Ring, with what the game counts in frames put right, faster loads and a settings page in the game.
 
-**This mod is for offline play.** Its launcher starts the game without Easy Anti-Cheat and keeps it away from FromSoftware's servers, so there are no summons, messages or invasions while it is on. For playing with friends there is Prepare to Co-op for Elden Ring, which has all of this built in. If you play with Seamless Co-op by Yui, a second start program brings the two together: see [With Seamless Co-op](#with-seamless-co-op).
+**Download** from [NexusMods](https://www.nexusmods.com/eldenring/mods/12145) or from the Releases page here on GitHub.
+
+**This mod is for offline play.** Its launcher starts the game without Easy Anti-Cheat and keeps it away from FromSoftware's servers, so there are no summons, messages or invasions while it is on. For playing with friends there is [Prepare to Co-op for Elden Ring](https://www.nexusmods.com/eldenring/mods/12146), which has all of this built in. If you play with Seamless Co-op by Yui, a second start program brings the two together: see [With Seamless Co-op](#with-seamless-co-op).
 
 **Both mods can be installed at the same time.** Each has its own start program and its own folder, and only the one you start is loaded: `ER-FPS-Unlock.exe` for your normal characters with a higher frame rate, `PrepareToCoop-ER.exe` for the co-op with its own characters. A third way is `ER-FPS-Unlock-Seamless.exe`, for Seamless Co-op with the FPS Unlock. (For Dark Souls and Dark Souls III it is one or the other, because the two mods have the same file name there.)
 
