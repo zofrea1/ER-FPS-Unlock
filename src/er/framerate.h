@@ -14,6 +14,7 @@
 //   FasterLoads            loadspeed.h: loading screens hold no frame back.
 //   FieldOfView            percent of the game camera's own.
 //   GameSpeed              percent; the game's own in a session, whatever is set: the others' games run at theirs.
+//   DistantAnimations      chranim.h: characters far away, and in a crowd, that the game moves in only some frames.
 //   GoldenEyesRuneArc      goldeneyes.h: its key and its row are here, as the page and the INI section are one.
 
 #include <cstdint>

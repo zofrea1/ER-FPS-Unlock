@@ -46,6 +46,11 @@ FieldOfView = 100
 # How fast the game runs, in percent (10 to 500).
 GameSpeed = 100
 
+# Distant characters, and some near ones in a crowd, are not animated in every frame. game = as it
+# is. more = three times as many are, and twice as far away. all = everyone is. Both cost some
+# performance.
+DistantAnimations = game
+
 # true = an enemy whose eyes glow gold may also drop a Rune Arc, besides the five times as many
 # runes it gives anyway. The chance is 50% at 100 item discovery, 60% at 150 and 67% at 200.
 GoldenEyesRuneArc = true

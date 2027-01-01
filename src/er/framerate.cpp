@@ -8,6 +8,7 @@
 #include "core/hook.h"
 #include "core/once.h"
 #include "framefix.h"
+#include "chranim.h"
 #include "goldeneyes.h"
 #include "hdr.h"
 #include "lang.h"  // TR, in PRODUCT_SPEED_HINT_W
@@ -227,6 +228,7 @@ void apply_vsync(const char* v) { g_vsync = inivalue::yes_no("VSync", settings_v
 void apply_loads(const char* v) { loadspeed::set_on(inivalue::yes_no("FasterLoads", settings_value(v), true, nullptr)); }
 void apply_fov(const char* v) { g_fov = choice("FieldOfView", v, kFov, 100); }
 void apply_speed(const char* v) { g_speed = choice("GameSpeed", v, kSpeed, 100); }
+void apply_animations(const char* v) { chranim::set(chranim::mode_of(settings_value(v).c_str(), chranim::kGame, nullptr)); }
 void apply_golden(const char* v) { goldeneyes::set_on(inivalue::yes_no("GoldenEyesRuneArc", settings_value(v), true, nullptr)); }
 
 // Close together up to 90, for a handheld (a Steam Deck's display runs at 40 to 90 Hz): the arrows repeat while held. The INI
@@ -254,6 +256,8 @@ const SettingsMenuChoice kFovChoices[] = {{"80", L"80%"},   {"90", L"90%"},   {"
 const SettingsMenuChoice kSpeedChoices[] = {{"50", L"50%"},   {"75", L"75%"},   {"90", L"90%"},   {"100", L"100% (the game's)"},
                                             {"110", L"110%"}, {"125", L"125%"}, {"150", L"150%"}, {"200", L"200%"}};
 
+const SettingsMenuChoice kAnimationChoices[] = {{"game", L"As in the game"}, {"more", L"More"}, {"all", L"All"}};
+
 const SettingsMenuRow kRows[] = {
     {"MaxFPS", L"Frame rate cap", L"The highest frame rate the game runs at. Keep it a little below what your PC holds "
      L"in busy places, and below your display's refresh rate.", kFpsChoices, _countof(kFpsChoices), &apply_max_fps, false,
@@ -269,6 +273,9 @@ const SettingsMenuRow kRows[] = {
     {"FieldOfView", L"Field of view", L"How wide the camera sees, in percent of the game's own.", kFovChoices,
      _countof(kFovChoices), &apply_fov, false, nullptr, "100"},
     {"GameSpeed", L"Game speed", PRODUCT_SPEED_HINT_W, kSpeedChoices, _countof(kSpeedChoices), &apply_speed, false, nullptr, "100"},
+    {"DistantAnimations", L"Distant animations", L"Distant characters, and some near ones in a crowd, are not animated in every frame. "
+     L"More: three times as many are, and twice as far away. All: everyone is. Both cost some performance.",
+     kAnimationChoices, _countof(kAnimationChoices), &apply_animations, false, nullptr, "game"},
     {"GoldenEyesRuneArc", L"Rune Arcs from golden-eyed enemies", L"On: an enemy whose eyes glow gold may also drop a Rune Arc. The "
      L"chance is 50% at 100 item discovery, and more with more.", kOnOff, _countof(kOnOff), &apply_golden, false},
 };
@@ -285,6 +292,11 @@ void read_ini(const wchar_t* dll_path) {
         if (key == "skipintro") g_skip_intro = inivalue::yes_no("SkipIntro", val, true, &g_notes);
         if (key == "fieldofview") whole("FieldOfView", kFov, g_fov);
         if (key == "gamespeed") whole("GameSpeed", kSpeed, g_speed);
+        if (key == "distantanimations") {
+            bool known = false;
+            chranim::set(chranim::mode_of(val.c_str(), chranim::kGame, &known));
+            if (!known) g_notes.push_back("DistantAnimations = \"" + val + "\" is not game, more or all: game is used");
+        }
         if (key == "goldeneyesrunearc") goldeneyes::set_on(inivalue::yes_no("GoldenEyesRuneArc", val, true, &g_notes));
         if (key == "framefixes") framefix::set_on(inivalue::yes_no("FrameFixes", val, true, &g_notes));  // (hidden)
     });
@@ -331,6 +343,7 @@ void early(const wchar_t* dll_path) {
                core::redirect_call(addr::kCameraFovCall, addr::kCameraFov, reinterpret_cast<const void*>(&hk_camera_fov));
     if (!g_fov_in) g_fov_why = core::last_error();
     framefix::early();
+    chranim::early();
     goldeneyes::early();
     if (g_skip_intro) {
         // The game has a way round the logos and never takes it. Both ways go on to the same step of the title, and the
@@ -355,6 +368,7 @@ void install(bool page) {
     if (!g_start_in) LOG_ERROR("[fps] The fullscreen refresh rate (the start) is NOT in: %s", g_start_why.c_str());
     if (!g_fov_in) LOG_ERROR("[fps] The field of view is NOT in: %s", g_fov_why.c_str());
     framefix::report();
+    chranim::report();
     goldeneyes::report();
     hdr::report();
     if (page) settingspage_add_page(L"Frame rate", kRows, _countof(kRows));
@@ -362,6 +376,7 @@ void install(bool page) {
 
 void tick(bool session) {
     loadspeed::tick();
+    chranim::tick();
     count_frames();
     look_at_display();
     if (g_cap_in && !write_cap(cap_now())) {
@@ -392,7 +407,8 @@ uint32_t interval(uint32_t games) {
 }
 
 bool command(const char* line, char* reply, unsigned size) {
-    if (framefix::command(line, reply, size) || loadspeed::command(line, reply, size) || hdr::command(line, reply, size) || goldeneyes::command(line, reply, size)) return true;
+    if (framefix::command(line, reply, size) || loadspeed::command(line, reply, size) || hdr::command(line, reply, size) || goldeneyes::command(line, reply, size) ||
+        chranim::command(line, reply, size)) return true;
     if (!FPSU_DIAGNOSTICS || std::strncmp(line, "fps", 3) != 0 || (line[3] && line[3] != ' ')) return false;
     char key[32] = "", value[32] = "";
     const int n = std::sscanf(line + 3, "%31s %31s", key, value);

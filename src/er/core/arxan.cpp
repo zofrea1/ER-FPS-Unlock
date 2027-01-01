@@ -2,6 +2,8 @@
 // Copyright (C) 2026 zofrea1. Elden Ring FPS Unlock; see LICENSE and NOTICE.md.
 #include "arxan.h"
 
+#include "entrypoint.h"
+
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
@@ -44,7 +46,7 @@ void __cdecl callback(const dearxan::detail::DearxanResult* r, void*) {
 
 void neuter(void (*done)(const Status& status)) {
     g_done = done;
-    dearxan::detail::dearxan_neuter_arxan(&callback, nullptr);
+    entrypoint::with_games_own([] { dearxan::detail::dearxan_neuter_arxan(&callback, nullptr); });
 }
 
 bool neutered() { return g_neutered; }
@@ -59,7 +61,8 @@ std::string describe(const Status& s) {
                   s.detected ? "detected" : "not detected",
                   s.at_entry_point ? "at the game's entry point" : "on a thread of its own",
                   s.error.empty() ? "" : ": ", s.error.c_str());
-    return line;
+    const std::string found = entrypoint::found();
+    return found.empty() ? line : line + (" (" + found + ")");
 }
 
 }  // namespace core::arxan

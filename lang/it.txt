@@ -101,3 +101,18 @@
 
 > On: an enemy whose eyes glow gold may also drop a Rune Arc. The chance is 50% at 100 item discovery, and more with more.
 = Sì: un nemico i cui occhi brillano d'oro può lasciare anche una Saetta runica. La probabilità è del 50% con Scoperta 100, e cresce con essa.
+
+> As in the game
+= Come nel gioco
+
+> More
+= Di più
+
+> All
+= Tutti
+
+> Distant animations
+= Animazioni lontane
+
+> Distant characters, and some near ones in a crowd, are not animated in every frame. More: three times as many are, and twice as far away. All: everyone is. Both cost some performance.
+= I personaggi lontani, e alcuni vicini in mezzo a una folla, non sono animati a ogni fotogramma. Di più: lo sono il triplo, e al doppio della distanza. Tutti: chiunque. Entrambi costano un po' di prestazioni.

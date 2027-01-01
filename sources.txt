@@ -8,6 +8,8 @@ src\er\framerate.cpp
 src\er\framefix_move.cpp
 src\er\framefix.cpp
 src\er\framefix_look.cpp
+src\er\chranim.cpp
+src\er\chranim_rule.cpp
 src\er\goldeneyes.cpp
 src\er\hdr.cpp
 src\er\loadspeed.cpp
@@ -22,6 +24,7 @@ src\er\core\arxan.cpp
 src\er\core\bytekeep.cpp
 src\er\core\cutoff.cpp
 src\er\core\eac.cpp
+src\er\core\entrypoint.cpp
 src\er\core\exitdlc.cpp
 src\er\core\hookwatch.cpp
 src\er\core\imports.cpp

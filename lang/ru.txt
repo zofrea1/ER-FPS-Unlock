@@ -101,3 +101,18 @@
 
 > On: an enemy whose eyes glow gold may also drop a Rune Arc. The chance is 50% at 100 item discovery, and more with more.
 = Вкл.: враг, чьи глаза светятся золотом, может оставить и Руническую дугу. Шанс 50 % при Удаче 100 и растёт вместе с ней.
+
+> As in the game
+= Как в игре
+
+> More
+= Больше
+
+> All
+= Все
+
+> Distant animations
+= Анимация вдали
+
+> Distant characters, and some near ones in a crowd, are not animated in every frame. More: three times as many are, and twice as far away. All: everyone is. Both cost some performance.
+= Далёкие персонажи, а в толпе и некоторые близкие, анимируются не в каждом кадре. Больше: таких, кто анимируется, втрое больше и вдвое дальше. Все: каждый. И то и другое немного снижает производительность.

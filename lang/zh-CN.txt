@@ -101,3 +101,18 @@
 
 > On: an enemy whose eyes glow gold may also drop a Rune Arc. The chance is 50% at 100 item discovery, and more with more.
 = 开启：眼睛发出金光的敌人也可能掉落“卢恩弯弧”。观察力为 100 时几率为 50%，观察力越高几率越大。
+
+> As in the game
+= 与游戏相同
+
+> More
+= 更多
+
+> All
+= 全部
+
+> Distant animations
+= 远处动画
+
+> Distant characters, and some near ones in a crowd, are not animated in every frame. More: three times as many are, and twice as far away. All: everyone is. Both cost some performance.
+= 远处的角色，以及人群中的部分近处角色，并非每帧都有动画。更多：每帧都动的角色增至三倍，距离增至两倍。全部：所有角色。两者都会消耗一些性能。

@@ -101,3 +101,18 @@
 
 > On: an enemy whose eyes glow gold may also drop a Rune Arc. The chance is 50% at 100 item discovery, and more with more.
 = Activé : un ennemi dont les yeux brillent d'une lueur dorée peut aussi laisser un Arc runique. La chance est de 50 % avec 100 en Découverte, et augmente avec elle.
+
+> As in the game
+= Comme dans le jeu
+
+> More
+= Plus
+
+> All
+= Tous
+
+> Distant animations
+= Animations lointaines
+
+> Distant characters, and some near ones in a crowd, are not animated in every frame. More: three times as many are, and twice as far away. All: everyone is. Both cost some performance.
+= Les personnages éloignés, et certains proches dans une foule, ne sont pas animés à chaque image. Plus : trois fois plus le sont, et deux fois plus loin. Tous : tout le monde. Les deux coûtent un peu de performances.

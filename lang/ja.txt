@@ -101,3 +101,18 @@
 
 > On: an enemy whose eyes glow gold may also drop a Rune Arc. The chance is 50% at 100 item discovery, and more with more.
 = オン：目が金色に光る敵が「ルーンの弧」も落とすことがあります。確率は発見力 100 で 50%、発見力が高いほど上がります。
+
+> As in the game
+= ゲームのまま
+
+> More
+= 多め
+
+> All
+= すべて
+
+> Distant animations
+= 遠くのアニメーション
+
+> Distant characters, and some near ones in a crowd, are not animated in every frame. More: three times as many are, and twice as far away. All: everyone is. Both cost some performance.
+= 遠くのキャラクターや、混み合った場所では近くの一部のキャラクターも、毎フレームは動きません。多め：毎フレーム動く数が3倍、距離が2倍になります。すべて：全員が毎フレーム動きます。どちらも少し負荷が増えます。

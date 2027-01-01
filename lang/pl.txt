@@ -101,3 +101,18 @@
 
 > On: an enemy whose eyes glow gold may also drop a Rune Arc. The chance is 50% at 100 item discovery, and more with more.
 = WŁ.: wróg, którego oczy świecą na złoto, może też upuścić Łuk runiczny. Szansa wynosi 50% przy Odkrywaniu 100 i rośnie wraz z nim.
+
+> As in the game
+= Jak w grze
+
+> More
+= Więcej
+
+> All
+= Wszystkie
+
+> Distant animations
+= Animacje w oddali
+
+> Distant characters, and some near ones in a crowd, are not animated in every frame. More: three times as many are, and twice as far away. All: everyone is. Both cost some performance.
+= Odległe postacie, a w tłumie także niektóre bliskie, nie są animowane w każdej klatce. Więcej: jest ich trzy razy tyle i dwa razy dalej. Wszystkie: każda. Oba ustawienia kosztują trochę wydajności.

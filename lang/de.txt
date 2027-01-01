@@ -101,3 +101,18 @@
 
 > On: an enemy whose eyes glow gold may also drop a Rune Arc. The chance is 50% at 100 item discovery, and more with more.
 = Ein: Ein Gegner, dessen Augen golden leuchten, kann auch einen Runenbogen fallen lassen. Die Chance ist 50 % bei 100 Entdeckung und steigt mit ihr.
+
+> As in the game
+= Wie im Spiel
+
+> More
+= Mehr
+
+> All
+= Alle
+
+> Distant animations
+= Animationen in der Ferne
+
+> Distant characters, and some near ones in a crowd, are not animated in every frame. More: three times as many are, and twice as far away. All: everyone is. Both cost some performance.
+= Ferne Figuren, und in einer Menge auch einige nahe, werden nicht in jedem Bild animiert. Mehr: dreimal so viele werden es, und doppelt so weit weg. Alle: jede. Beides kostet etwas Leistung.

@@ -113,6 +113,7 @@ Press **F1**, or **Y** on a controller in the pause menu. The page writes what y
 | `SkipIntro` | `true` | Straight to the title screen. |
 | `FieldOfView` | `100` | In percent of the game's own, 50 to 200. |
 | `GameSpeed` | `100` | In percent, 10 to 500. Beside Seamless Co-op it is always the game's own. |
+| `DistantAnimations` | `game` | Distant characters, and some near ones in a crowd, are not animated in every frame: in every 2nd, 5th or 30th. `game`: as it is. `more`: three times as many are animated in every frame, and twice as far away. `all`: everyone is. Both cost some performance. |
 | `GoldenEyesRuneArc` | `true` | An enemy whose eyes glow gold may also drop a Rune Arc. |
 | `SettingsMenu`, `SettingsMenuKey` | `true`, `F1` | The settings page, and its key: F1 to F12, or none. |
 | `Language` | `auto` | The page's language: the game's, or a language's name in English. |

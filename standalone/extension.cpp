@@ -15,6 +15,7 @@
 #include "beside.h"
 #include "core/arxan.h"
 #include "core/cutoff.h"
+#include "core/entrypoint.h"
 #include "core/exitdlc.h"
 #include "core/gamestate.h"
 #include "core/hook.h"
@@ -137,7 +138,9 @@ void on_neutered(const core::arxan::Status& s) {
     if (!s.success) {
         refuse("dearxan could not neuter Arxan (" + core::arxan::describe(s) + ")");
     } else if (!s.detected) {
-        refuse("dearxan found no Arxan in this executable: it is not the Steam build the FPS Unlock is made for");
+        const std::string other = core::entrypoint::found();
+        refuse(other.empty() ? "dearxan found no Arxan in this executable: it is not the Steam build the FPS Unlock is made for"
+                             : other + ", and the FPS Unlock cannot start behind it");
     } else if (!s.at_entry_point) {
         refuse("dearxan's callback did not come at the game's entry point, so the game may already be running");
     } else if (!core::cutoff::install_after_neuter(false, false)) {
