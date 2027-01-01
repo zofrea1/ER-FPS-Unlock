@@ -96,9 +96,15 @@ It knows version 2.7.2.0 of the game. With another version the game runs as it i
 - The game stays away from FromSoftware's servers here too. Seamless Co-op does not use them.
 - The game's protection is left to Seamless Co-op, and so is the way the game closes: the crash of the game's own at closing is not mended there.
 - If your Seamless Co-op changes the game where the FPS Unlock needs it, the FPS Unlock is off for that run. A message says so, and Seamless Co-op goes on.
-- Mod loaders such as me3 are not covered: started by one of them, the game runs without the FPS Unlock.
+- Mod loaders: see [With a mod loader](#with-a-mod-loader).
 
 It was made for Seamless Co-op as it was in December 2026, and has not been played with it yet.
+
+## With a mod loader
+
+- **Mod Engine 2 as a DLL in the game**, as mod loaders bring it that are put into the game's folder: the FPS Unlock works beside it. Start the game with `ER-FPS-Unlock.exe`; the mods of both are in the game.
+- **Loaders that start the game themselves**, such as me3 or Mod Engine 2's own launcher: started by one of them, the game runs without the FPS Unlock.
+- When another mod keeps the FPS Unlock from working, it is off for that run. A message says so, and the log names the other mod.
 
 ## Settings
 
