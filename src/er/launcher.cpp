@@ -175,6 +175,16 @@ struct Block {
     }
 };
 
+// Has the process ended, or does it within wait_ms? Empty: no.
+std::string ended(HANDLE process, const std::string& whose, DWORD wait_ms) {
+    if (WaitForSingleObject(process, wait_ms) != WAIT_OBJECT_0) return {};
+    DWORD code = 0;
+    GetExitCodeProcess(process, &code);
+    char hex[16];
+    std::snprintf(hex, sizeof(hex), "%08lX", code);
+    return "the game ended while " + whose + " was being loaded (code " + hex + ")";
+}
+
 // Loads `dll` (`whose`: for the messages) into the held process and waits until its DllMain is through. Empty: the thread
 // that loaded it has ended, `module` is the low half of the DLL's address, 0 when it was not loaded. The process has run
 // nothing but Windows' own loading of its DLLs until then: this thread is its first (the game has no TLS callbacks).
@@ -196,13 +206,8 @@ std::string load_into(HANDLE process, const std::wstring& dll, const std::string
     const DWORD which = WaitForMultipleObjects(2, both, FALSE, wait_ms);
     GetExitCodeThread(thread, module);
     CloseHandle(thread);
-    if (WaitForSingleObject(process, 50) == WAIT_OBJECT_0) {  // (a process that ends is seen a moment after its threads)
-        DWORD code = 0;
-        GetExitCodeProcess(process, &code);
-        char hex[16];
-        std::snprintf(hex, sizeof(hex), "%08lX", code);
-        return "the game ended while " + whose + " was being loaded (code " + hex + ")";
-    }
+    const std::string end = ended(process, whose, 50);  // (a process that ends is seen a moment after its threads)
+    if (!end.empty()) return end;
     if (which == WAIT_TIMEOUT) return whose + "'s DLL gave no answer in two minutes";
     if (which != WAIT_OBJECT_0) return "Windows could not wait for " + whose + "'s DLL (error " + std::to_string(GetLastError()) + ")";
     return {};
@@ -221,6 +226,8 @@ std::string load_dll(HANDLE process, const std::wstring& dll, const Block& block
         return why[0] ? why : PRODUCT_THE "'s DLL refused the start";
     }
     if (!module || state != launch::kGuarded) {
+        const std::string end = ended(process, PRODUCT_THE, 2000);  // (on a busy PC its end is seen later than after 50 ms)
+        if (!end.empty()) return end;
         return PRODUCT_THE "'s DLL (" PRODUCT_DLL ") could not be loaded into the game: a virus scanner may have blocked it, "
                "or the file is damaged";
     }
@@ -249,6 +256,8 @@ std::string load_seamless(const PROCESS_INFORMATION& pi, const std::wstring& dll
     const std::string failed = load_into(pi.hProcess, dll, "Seamless Co-op", INFINITE, &module);
     if (!failed.empty()) return failed;
     if (has_module(pi.dwProcessId, kSeamlessName)) return {};
+    const std::string end = ended(pi.hProcess, "Seamless Co-op", 2000);
+    if (!end.empty()) return end;
     return "Seamless Co-op's DLL (SeamlessCoop\\ersc.dll) could not be loaded into the game: a virus scanner may have blocked "
            "it, the file is damaged, or it does not know this version of the game";
 }
