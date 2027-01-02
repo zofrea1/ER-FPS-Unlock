@@ -13,6 +13,8 @@
 #include "modmark.h"
 
 #include <algorithm>
+#include <cstdint>
+#include <cstdio>
 #include <cwctype>
 #include <fstream>
 #include <iterator>
@@ -202,14 +204,25 @@ bool start_file(const std::wstring& file, const Asked& asked, const std::wstring
 }  // namespace
 
 std::string save_ending(const std::string& file) {
-    const size_t dot = file.find_last_of('.');
-    if (dot == std::string::npos) return {};
-    std::string out = file.substr(dot + 1);
-    for (char& c : out) {
+    std::string name = file.substr(file.find_last_of("\\/") + 1);
+    for (char& c : name) {
         if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
-        if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9'))) return {};
     }
-    return out.size() > 8 || out == "sl2" ? std::string{} : out;
+    if (name.size() >= 3 && name.compare(name.size() - 3, 3, "co2") == 0) {
+        name.resize(name.size() - 3);
+        if (!name.empty() && name.back() == '.') name += "sl2";
+    }
+    if (name.empty() || name == "er0000.sl2") return {};
+    if (name.rfind("er0000.", 0) == 0) {
+        const std::string out = name.substr(7);
+        const bool plain = std::all_of(out.begin(), out.end(), [](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9'); });
+        if (plain && !out.empty() && out.size() <= 8 && out.rfind("sl2", 0) != 0 && out.rfind("co2", 0) != 0) return out;
+    }
+    uint32_t h = 2166136261u;  // (FNV-1a)
+    for (char c : name) h = (h ^ static_cast<unsigned char>(c)) * 16777619u;
+    char out[9];
+    std::snprintf(out, sizeof(out), "m%07x", (h ^ h >> 28) & 0xFFFFFFFu);
+    return out;
 }
 
 bool from_me3(const std::string& text, const std::wstring& folder, const std::wstring& our_dll, Plan* out, std::string* why, const Asked* more) {
@@ -254,6 +267,17 @@ bool from_me3(const std::string& text, const std::wstring& folder, const std::ws
     start.set("function", toml::Value::of(launch::kStartFunction));
     ours.set("initializer", start);
     loaded.list.push_back(ours);
+    // me3 ends when one that another has to come before or after is not there, or when one that is loaded later has to come before an early one
+    // (ours is): what names ours, which is the first in any case, or one that is left out goes out as well.
+    const auto no_order = [](toml::Value* n) {
+        for (const char* key : {"load_before", "load_after"}) {
+            toml::Value* const names = n->find(key);
+            if (!names || names->kind != toml::Value::kList) continue;
+            auto& l = names->list;
+            l.erase(std::remove_if(l.begin(), l.end(), [](const toml::Value& v) { return is_ours(wide(v.text_of("id"))) || left_out(wide(v.text_of("id"))); }), l.end());
+            if (l.empty()) n->erase(key);
+        }
+    };
     for (toml::Value& n : natives.list) {
         const std::wstring at = placed(n.text_of("path"), folder);
         if (is_ours(at)) continue;
@@ -261,6 +285,7 @@ bool from_me3(const std::string& text, const std::wstring& folder, const std::ws
             out->without.push_back(at);
             continue;
         }
+        no_order(&n);
         n.set("path", toml::Value::of(utf8(at)));
         if (n.is("enabled", true)) out->dlls.push_back(at);
         loaded.list.push_back(n);

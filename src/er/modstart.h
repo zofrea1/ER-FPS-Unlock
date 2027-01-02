@@ -66,7 +66,9 @@ bool is_mod_folder(const std::wstring& folder);
 // The parts, for the tests. `folder`: where the file's relative paths begin.
 bool from_me3(const std::string& text, const std::wstring& folder, const std::wstring& our_dll, Plan* out, std::string* why, const Asked* more = nullptr);
 bool from_engine2(const std::string& text, const std::wstring& folder, Plan* out, std::string* why);
-// "ER0000.cnv": "cnv". Letters and digits alone, eight at the most; the game's own and nothing: "".
+// "ER0000.cnv": "cnv". The game's own and nothing: "". With Yui's co-op mod the same save has co2 behind its ending (ER0000.cnvco2), or in the
+// place of the game's own: that is the same mod, so the same one of ours. Any other name (MyMod.sl2, a long ending): eight letters and digits
+// made of it, never "": such a mod does not want its characters beside the plain game's.
 std::string save_ending(const std::string& file);
 
 }  // namespace modstart
