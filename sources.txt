@@ -22,6 +22,7 @@ src\er\gamelang.cpp
 src\er\fpsu_none.cpp
 src\er\core\arxan.cpp
 src\er\core\bytekeep.cpp
+src\er\core\codepages.cpp
 src\er\core\cutoff.cpp
 src\er\core\eac.cpp
 src\er\core\entrypoint.cpp

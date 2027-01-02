@@ -10,8 +10,10 @@
 //      servers and gives it a save of its own, and says so.
 //   3. Only then the game goes on. In every other case the process this launcher has made is ended, and a box says why.
 //
-//   PrepareToCoop-ER.exe [--game PATH] [--result FILE]
+//   PrepareToCoop-ER.exe [--game PATH] [--mod PATH] [--result FILE]
 //     --game     eldenring.exe or its folder. Without it: beside this file, one folder up, then where Steam has it.
+//     --mod      another mod that is started together with it (modstart.h): its .me3 file, its config_eldenring.toml or its folder; none = none.
+//                A path alone is the same, so that a mod's file or folder can be dragged onto the launcher. Without it: the INI's line Mod.
 //     --result   for scripts (er-harness.ps1): no box; FILE gets one line, "started PID" or "failed WHY".
 //   PrepareToCoop-ER.exe --say WORD
 //     Only a box, for a game that the DLL has just ended (refusal.h, said_text). Nothing is started.
@@ -29,6 +31,9 @@
 #include "fpsu_buildcfg.h"
 #include "launch.h"
 #include "refusal.h"
+#if PRODUCT_TAKES_MODS
+#include "modstart.h"
+#endif
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -36,6 +41,8 @@
 #include <tlhelp32.h>
 
 #include <cstdio>
+#include <fstream>
+#include <iterator>
 #include <string>
 
 namespace {
@@ -265,7 +272,193 @@ std::string load_seamless(const PROCESS_INFORMATION& pi, const std::wstring& dll
 }
 #endif
 
-int start(const std::wstring& game, const std::wstring& dll) {
+#if PRODUCT_TAKES_MODS
+constexpr DWORD kMe3WaitMs = 300000;  // for me3 to get to the game's start: a first start reads a lot
+
+// The INI's line Mod. The launcher reads nothing else of it.
+std::wstring mod_in_ini(const std::wstring& ini) {
+    std::ifstream f(ini.c_str(), std::ios::binary);
+    std::string line, value;
+    while (std::getline(f, line)) {
+        if (!line.compare(0, 3, "\xEF\xBB\xBF")) line.erase(0, 3);
+        line = line.substr(0, line.find('#'));
+        const size_t at = line.find('=');
+        const size_t from = line.find_first_not_of(" \t");
+        if (at == std::string::npos || from == std::string::npos || from >= at) continue;
+        std::string key = line.substr(from, at - from);
+        key.erase(key.find_last_not_of(" \t") + 1);
+        if (_stricmp(key.c_str(), "Mod") != 0) continue;
+        value = line.substr(at + 1);
+        value.erase(0, value.find_first_not_of(" \t\""));
+        value.erase(value.find_last_not_of(" \t\r\"") + 1);
+    }
+    return wide(value);
+}
+
+// What of the mod the DLL is told.
+void tell(launch::Shared* view, const modstart::Plan& plan) {
+    view->loader = plan.kind == modstart::Kind::kMe3 ? launch::kMe3 : launch::kModEngine2;
+    strncpy_s(view->save, plan.save.c_str(), _TRUNCATE);
+    wcsncpy_s(view->mod, plan.name.c_str(), _TRUNCATE);
+    size_t at = 0;
+    constexpr size_t kRoom = sizeof(view->folders) / sizeof(view->folders[0]);
+    for (const std::wstring& f : plan.folders) {
+        if (at + f.size() + 2 > kRoom) break;
+        std::wmemcpy(view->folders + at, f.c_str(), f.size() + 1);
+        at += f.size() + 1;
+    }
+}
+
+struct Window {
+    DWORD process;
+    bool shown;
+};
+BOOL CALLBACK is_shown(HWND window, LPARAM p) {
+    auto* w = reinterpret_cast<Window*>(p);
+    DWORD process = 0;
+    GetWindowThreadProcessId(window, &process);
+    if (process != w->process || !IsWindowVisible(window)) return TRUE;
+    w->shown = true;
+    return FALSE;
+}
+DWORD game_process() {
+    DWORD id = 0;
+    const HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (snap == INVALID_HANDLE_VALUE) return 0;
+    PROCESSENTRY32W e{};
+    e.dwSize = sizeof(e);
+    for (BOOL ok = Process32FirstW(snap, &e); ok && !id; ok = Process32NextW(snap, &e)) {
+        if (_wcsicmp(e.szExeFile, kGame) == 0) id = e.th32ProcessID;
+    }
+    CloseHandle(snap);
+    return id;
+}
+
+// The last lines of me3's own output that say something, for the box.
+std::string last_words(const std::wstring& log) {
+    std::ifstream f(log.c_str(), std::ios::binary);
+    std::string all((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>()), out;
+    while (!all.empty() && (all.back() == '\n' || all.back() == '\r' || all.back() == ' ')) all.pop_back();
+    if (all.size() > 600) all.erase(0, all.size() - 600);
+    bool colour = false;  // (its colours: ESC [ ... m)
+    for (const char c : all) {
+        if (c == '\x1B') colour = true;
+        else if (colour) colour = c != 'm';
+        else if (c != '\r') out += c;
+    }
+    return out;
+}
+
+// The start through me3 (launch.h). No eldenring.exe ran before it, so the one that appears is the one me3 has made for us.
+int start_me3(const std::wstring& game, const std::wstring& own, const modstart::Plan& plan) {
+    const std::wstring folder = own + L"\\" PRODUCT_FOLDER_W L"\\", profile = folder + L"mod-start.me3", log = folder + L"mod-start.log";
+    {
+        std::ofstream f(profile.c_str(), std::ios::binary | std::ios::trunc);
+        f << "# Written by " PRODUCT_EXE " at each start with another mod, from the mod's own file. Changes here are lost.\n" << plan.profile;
+        f.flush();
+        if (!f) return fail_plain("the file mod-start.me3 could not be written in the " PRODUCT_FOLDER " folder", "Look whether the folder is write-protected, or whether a virus scanner keeps programs from writing there");
+    }
+    Block block;
+    if (!block.make(GetCurrentProcessId())) return fail_plain("Windows gave the launcher no memory to share with the game", "");
+    tell(block.view, plan);
+    SetEnvironmentVariableW(launch::kLauncherVariable, std::to_wstring(GetCurrentProcessId()).c_str());
+    SECURITY_ATTRIBUTES inherit{sizeof(inherit), nullptr, TRUE};
+    const HANDLE out = CreateFileW(log.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, &inherit, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    const std::wstring bin = folder_of(plan.loader);
+    std::wstring command = L"\"" + plan.loader + L"\" --windows-binaries-dir \"" + bin + L"\" launch --show-logos -g eldenring -e \"" + game + L"\" -p \"" + profile + L"\"";
+    STARTUPINFOW si{};
+    si.cb = sizeof(si);
+    si.dwFlags = STARTF_USESTDHANDLES;
+    si.hStdOutput = si.hStdError = out == INVALID_HANDLE_VALUE ? nullptr : out;
+    PROCESS_INFORMATION pi{};
+    const BOOL made = CreateProcessW(plan.loader.c_str(), &command[0], nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr, bin.c_str(), &si, &pi);
+    const DWORD error = GetLastError();
+    if (out != INVALID_HANDLE_VALUE) CloseHandle(out);
+    if (!made) return fail_plain("Windows could not start the mod loader " + utf8(plan.loader) + " (error " + std::to_string(error) + ")", "");
+    CloseHandle(pi.hThread);
+    std::string why, more;
+    bool loader_runs = true;
+    const ULONGLONG from = GetTickCount64();
+    ULONGLONG loader_ended = 0;
+    for (;;) {
+        const uint32_t state = block.view->state;
+        MemoryBarrier();
+        if (state == launch::kGuarded) break;
+        if (state == launch::kRefused) {  // (the DLL has ended the process with its answer)
+            why = block.view->why[0] ? block.view->why : PRODUCT_THE "'s DLL refused the start";
+            break;
+        }
+        if (loader_runs) {
+            if (WaitForSingleObject(pi.hProcess, 50) == WAIT_OBJECT_0) {
+                loader_runs = false;
+                loader_ended = GetTickCount64();
+            }
+        } else {
+            Sleep(50);
+        }
+        const DWORD process = game_process();
+        if (process && block.view->state == launch::kLoading) {
+            // The game has come as far as a window and nothing of ours is in it: it is ended, and was never near the title screen.
+            Window w{process, false};
+            EnumWindows(&is_shown, reinterpret_cast<LPARAM>(&w));
+            if (w.shown && block.view->state == launch::kLoading) {
+                if (const HANDLE h = OpenProcess(PROCESS_TERMINATE, FALSE, process)) {
+                    TerminateProcess(h, 1);
+                    CloseHandle(h);
+                }
+                why = "the mod loader me3 started the game without " PRODUCT_THE;
+                more = "A virus scanner may have blocked " PRODUCT_DLL ", or this me3 is older than 0.10 and cannot load it in time";
+                break;
+            }
+        }
+        if (!process && !loader_runs && GetTickCount64() - loader_ended > 3000) {
+            why = "the mod loader me3 ended without starting the game";
+            break;
+        }
+        if (GetTickCount64() - from > kMe3WaitMs) {
+            why = "the mod loader me3 did not get to the game's start in five minutes";
+            if (process) {
+                if (const HANDLE h = OpenProcess(PROCESS_TERMINATE, FALSE, process)) {
+                    TerminateProcess(h, 1);
+                    CloseHandle(h);
+                }
+            }
+            break;
+        }
+    }
+    if (!why.empty() && loader_runs && WaitForSingleObject(pi.hProcess, 3000) != WAIT_OBJECT_0) TerminateProcess(pi.hProcess, 1);
+    CloseHandle(pi.hProcess);
+    if (why.empty()) {
+        write_result("started " + std::to_string(block.view->process) + "\n");
+        return 0;
+    }
+    const std::string words = last_words(log);
+    if (block.view->state == launch::kRefused) return fail(why, refusal::not_started_text(why));
+    return fail_plain(why, more + (more.empty() || words.empty() ? "" : ".\n\n") + (words.empty() ? "" : "The last it said (mod-start.log in the " PRODUCT_FOLDER " folder):\n" + words));
+}
+
+// Mod Engine 2, before our DLL: it takes its settings file from the environment, as from its own launcher.
+std::string load_engine2(const PROCESS_INFORMATION& pi, const modstart::Plan& plan) {
+    DWORD module = 0;
+    // Its own lua.dll lies beside it, where Windows does not look for it: one that is there already is taken by its name.
+    const std::wstring lua = folder_of(plan.loader) + L"\\lua.dll";
+    std::string failed = GetFileAttributesW(lua.c_str()) == INVALID_FILE_ATTRIBUTES ? "" : load_into(pi.hProcess, lua, "Mod Engine 2's lua.dll", kWaitMs, &module);
+    if (!failed.empty()) return failed;
+    module = 0;
+    failed = load_into(pi.hProcess, plan.loader, "Mod Engine 2", kWaitMs, &module);
+    if (!failed.empty() || module) return failed;
+    return "Mod Engine 2's DLL (" + utf8(plan.loader) + ") could not be loaded into the game: a virus scanner may have blocked it, or the file is damaged";
+}
+#endif
+
+int start(const std::wstring& game, const std::wstring& dll
+#if PRODUCT_TAKES_MODS
+          , const modstart::Plan* engine2
+#endif
+) {
+#if PRODUCT_TAKES_MODS
+    if (engine2) SetEnvironmentVariableW(L"MODENGINE_CONFIG", engine2->from.c_str());
+#endif
     // As Steam would have it. SteamAppId also keeps the game's SteamAPI_RestartAppIfNecessary from asking Steam to start it
     // anew, which would be the normal start with Easy Anti-Cheat.
     SetEnvironmentVariableW(L"SteamAppId", kAppId);
@@ -283,17 +476,22 @@ int start(const std::wstring& game, const std::wstring& dll) {
 #ifdef LAUNCHER_SEAMLESS
     why = load_seamless(pi, folder + L"\\" + kSeamlessDll);
     const bool only_seamless = !why.empty();
-    if (why.empty()) {
 #else
     constexpr bool only_seamless = false;
-    {
 #endif
+#if PRODUCT_TAKES_MODS
+    if (engine2) why = load_engine2(pi, *engine2);
+#endif
+    if (why.empty()) {
         Block block;
         if (!block.make(pi.dwProcessId)) {
             why = "Windows gave the launcher no memory to share with the game";
         } else {
 #ifdef LAUNCHER_SEAMLESS
             block.view->seamless = 1;
+#endif
+#if PRODUCT_TAKES_MODS
+            if (engine2) tell(block.view, *engine2);
 #endif
             why = load_dll(pi.hProcess, dll, block);
         }
@@ -318,13 +516,17 @@ int start(const std::wstring& game, const std::wstring& dll) {
 }  // namespace
 
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
-    std::wstring asked;
+    std::wstring asked, mod;
     int argc = 0;
     if (LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc)) {
         if (FPSU_DIAGNOSTICS && argc == 6 && _wcsicmp(argv[1], L"--dump") == 0) {
             return core::fulldump::write(argv[2], argv[3], argv[4], argv[5]);
         }
-        for (int i = 1; i + 1 < argc; ++i) {
+        for (int i = 1; i < argc; ++i) {
+            if (i + 1 == argc || argv[i][0] != L'-') {
+                if (argv[i][0] != L'-') mod = argv[i];
+                continue;
+            }
             if (_wcsicmp(argv[i], L"--say") == 0) {
                 const std::string text = refusal::said_text(utf8(argv[i + 1]));
                 LocalFree(argv);
@@ -336,6 +538,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
                 asked = argv[++i];
             } else if (_wcsicmp(argv[i], L"--result") == 0) {
                 g_result = argv[++i];
+            } else if (_wcsicmp(argv[i], L"--mod") == 0) {
+                mod = argv[++i];
             }
         }
         LocalFree(argv);
@@ -366,5 +570,20 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         return fail_plain("Elden Ring is running already, and only one copy of it can run at a time",
                           "Close it first, then start " PRODUCT_THE ". If it has no window, end eldenring.exe in the Task Manager");
     }
+#if PRODUCT_TAKES_MODS
+    if (mod.empty()) {
+        mod = mod_in_ini(own + L"\\" PRODUCT_FOLDER_W L"\\" PRODUCT_INI_W);
+        if (!mod.empty() && mod.find(L':') == std::wstring::npos && mod[0] != L'\\' && _wcsicmp(mod.c_str(), L"none") != 0) mod = own + L"\\" + mod;
+    }
+    if (!mod.empty() && _wcsicmp(mod.c_str(), L"none") != 0) {
+        modstart::Plan plan;
+        std::string why, fix;
+        if (!modstart::find(mod, full_path(dll), &plan, &why, &fix)) return fail_plain(why, fix);
+        if (plan.kind == modstart::Kind::kMe3) return start_me3(game, full_path(own), plan);
+        return start(game, dll, &plan);
+    }
+    return start(game, dll, nullptr);
+#else
     return start(game, dll);
+#endif
 }

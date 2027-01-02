@@ -18,6 +18,7 @@
 //     (only when the co-op is on), then the co-op's start.
 #include "product.h"
 #include "extension.h"
+#include "core/codepages.h"
 #include "core/testawards.h"  // PTC_TEST_NO_AWARDS
 #include "core/eac.h"
 #include "core/secondcopy.h"
@@ -54,7 +55,7 @@
 namespace {
 
 HMODULE g_self = nullptr;
-bool g_seamless = false;
+launch::Shared* g_block = nullptr;
 
 // Whether this process is the game, by its file's name, however long its path is.
 bool process_is_game() {
@@ -69,10 +70,9 @@ bool process_is_game() {
     return _wcsicmp(path.c_str() + (slash == std::wstring::npos ? 0 : slash + 1), L"eldenring.exe") == 0;
 }
 
-// The launcher's block for this process; null when there is none. Kept mapped for the process's life.
-launch::Shared* launcher_block() {
+launch::Shared* open_block(unsigned long process_id) {
     wchar_t name[64];
-    launch::shared_name(GetCurrentProcessId(), name, 64);
+    launch::shared_name(process_id, name, 64);
     const HANDLE map = OpenFileMappingW(FILE_MAP_WRITE | FILE_MAP_READ, FALSE, name);
     if (!map) return nullptr;
     auto* block = static_cast<launch::Shared*>(MapViewOfFile(map, FILE_MAP_WRITE | FILE_MAP_READ, 0, 0, sizeof(launch::Shared)));
@@ -81,10 +81,27 @@ launch::Shared* launcher_block() {
     return block;
 }
 
+// The launcher's block for this process, or the one of a launcher that had a mod loader make it; null when there is none. Kept mapped for the
+// process's life.
+launch::Shared* launcher_block() {
+    if (launch::Shared* own = open_block(GetCurrentProcessId())) return own;
+    wchar_t number[16];
+    const DWORD n = GetEnvironmentVariableW(launch::kLauncherVariable, number, 16);
+    launch::Shared* block = n && n < 16 ? open_block(wcstoul(number, nullptr, 10)) : nullptr;
+    // (A process that the game starts has the variable too, and is not the one.)
+    if (!block || block->loader != launch::kMe3 || InterlockedCompareExchange(reinterpret_cast<volatile LONG*>(&block->process),
+                                                                             static_cast<LONG>(GetCurrentProcessId()), 0) != 0) {
+        return nullptr;
+    }
+    return block;
+}
+
 void answer(launch::Shared* block, launch::State state, const char* why) {
     strncpy_s(block->why, why, _TRUNCATE);
     MemoryBarrier();
     InterlockedExchange(reinterpret_cast<volatile LONG*>(&block->state), static_cast<LONG>(state));
+    // A process that the launcher did not make ends here: nobody else holds it, and it would go on without the guards.
+    if (state == launch::kRefused && block->loader == launch::kMe3) TerminateProcess(GetCurrentProcess(), 1);
 }
 
 void open_log(const wchar_t* dll_path) {
@@ -158,9 +175,57 @@ void early() {
     for (;;) Sleep(1000);
 }
 
+// Loaded into the game by something else than our launcher (a mod loader's list of DLLs): it would only look as if it worked.
+[[noreturn]] void end_other_start() {
+    MessageBoxW(nullptr, L"" PRODUCT_NAME_W L" was loaded by another program (a mod loader, as a rule). That way it cannot keep the game away from "
+                L"FromSoftware's servers in time, so this start ends here.\n\nStart " PRODUCT_EXE_W L" instead"
+#if PRODUCT_TAKES_MODS
+                L": it starts other mods together with it (the line Mod in " PRODUCT_INI_W L", or drag the mod's folder onto it)"
+#endif
+                L", and take " PRODUCT_DLL_W L" out of the other program's list.", PRODUCT_NAME_W, MB_OK | MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST);
+    TerminateProcess(GetCurrentProcess(), 1);
+    for (;;) Sleep(1000);
+}
+
 }  // namespace
 
-bool launch::seamless() { return g_seamless; }
+bool launch::seamless() { return g_block && g_block->seamless == 1; }
+const launch::Shared* launch::block() { return g_block; }
+
+namespace {
+
+// The guards, dearxan and the start-up thread, and the word to the launcher.
+void begin(launch::Shared* block) {
+    dsr_extension()->attach(g_self, &early);
+    const char* not_guarded = extension_not_guarded();
+    if (not_guarded[0]) {
+        wchar_t dll_path[MAX_PATH];
+        GetModuleFileNameW(g_self, dll_path, MAX_PATH);
+        open_log(dll_path);
+        core::startlog::flush();
+        log_close();
+        answer(block, launch::kRefused, not_guarded);
+        return;
+    }
+    if (!core::codepages::watch()) core::startlog::error(PRODUCT_TAG "Windows took no handler for code that another mod is just changing (codepages.h)");
+    const HANDLE thread = CreateThread(nullptr, 0, worker, nullptr, 0, nullptr);
+    if (!thread) {
+        answer(block, launch::kRefused, "Windows gave no thread for " PRODUCT_THE "'s start");
+        return;
+    }
+    CloseHandle(thread);
+    answer(block, launch::kGuarded, "");
+}
+
+}  // namespace
+
+// me3 calls this on the game's own thread, at its entry point, once it has loaded this DLL (the profile says so: modstart.cpp, kStartFunction).
+// Not from DllMain: what is done here takes threads, which cannot run while Windows loads a DLL.
+extern "C" __declspec(dllexport) bool prepare_to_coop_start() {
+    if (!g_block || g_block->loader != launch::kMe3 || g_block->state != launch::kLoading) return false;
+    begin(g_block);
+    return true;
+}
 
 BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID) {
     if (reason != DLL_PROCESS_ATTACH) return TRUE;
@@ -174,25 +239,8 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID) {
         answer(block, launch::kRefused, why.c_str());  // the launcher ends the process and says it
         return TRUE;
     }
-    if (!block) return FALSE;  // not the launcher's process: nothing is done in it
-    g_seamless = block->seamless == 1;
-    dsr_extension()->attach(instance, &early);
-    const char* not_guarded = extension_not_guarded();
-    if (not_guarded[0]) {
-        wchar_t dll_path[MAX_PATH];
-        GetModuleFileNameW(instance, dll_path, MAX_PATH);
-        open_log(dll_path);
-        core::startlog::flush();
-        log_close();
-        answer(block, launch::kRefused, not_guarded);
-        return TRUE;
-    }
-    const HANDLE thread = CreateThread(nullptr, 0, worker, nullptr, 0, nullptr);
-    if (!thread) {
-        answer(block, launch::kRefused, "Windows gave no thread for " PRODUCT_THE "'s start");
-        return TRUE;
-    }
-    CloseHandle(thread);
-    answer(block, launch::kGuarded, "");
+    if (!block) end_other_start();
+    g_block = block;
+    if (block->loader != launch::kMe3) begin(block);
     return TRUE;
 }

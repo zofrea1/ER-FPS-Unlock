@@ -107,6 +107,8 @@ const char* refused_name(const char* name) {
     }
     low[n] = 0;
     if (std::strstr(low, "fromsoft")) return "a FromSoftware name";
+    // The test builds' alone: a big mod's own server (Elden Ring Reforged asks it for its news at each start). A player's game may ask it.
+    if (FPSU_DIAGNOSTICS && std::strstr(low, "erreforged")) return "a name of Elden Ring Reforged's, which no test game asks";
     if (std::strstr(low, "epicgames") || std::strstr(low, "easyanticheat") || std::strstr(low, "eac-cdn")) {
         return "a name of Epic's (EOS, Easy Anti-Cheat)";
     }

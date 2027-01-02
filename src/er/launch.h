@@ -15,6 +15,13 @@
 //
 // The FPS Unlock by itself has a second launcher (LAUNCHER_SEAMLESS, launcher.cpp) that loads Seamless Co-op's DLL into the
 // process first; `seamless` says so.
+//
+// A start together with another mod (modstart.h; PRODUCT_TAKES_MODS) goes one of two ways:
+//   Mod Engine 2: as above, with Mod Engine 2's DLL loaded into the held process before ours.
+//   me3: the process is me3's, which has nobody wait for us. Our DLL is the first of its "early" ones, which it loads at the game's entry point
+//     on the game's own thread, before any of the game's code, and it calls our kStartFunction there. The block is named after the LAUNCHER's process then, and its number goes to the
+//     game in the environment (kLauncherVariable). A DLL that cannot put the guards in ends the process itself, and so the game runs with the
+//     guards or not at all; the launcher only reads the word and says it.
 
 #include "product.h"
 
@@ -25,12 +32,20 @@
 namespace launch {
 
 constexpr uint32_t kMagic = 0x43545045;  // "EPTC"
-constexpr uint32_t kVersion = 1;
+constexpr uint32_t kVersion = 2;
+constexpr const char* kStartFunction = "prepare_to_coop_start";  // (dllmain.cpp)
+constexpr const wchar_t* kLauncherVariable = L"PTC_LAUNCHER_PROCESS";
 
 enum State : uint32_t {
     kLoading = 0,  // the DLL has not answered
     kGuarded = 1,  // the cut-off's layer 1 and the save guard are in: the game may start (with or without the co-op)
     kRefused = 2,  // they are not: `why`
+};
+
+enum Loader : uint32_t {
+    kNone = 0,
+    kModEngine2 = 1,
+    kMe3 = 2,
 };
 
 struct Shared {
@@ -39,13 +54,20 @@ struct Shared {
     volatile uint32_t state;  // State
     uint32_t seamless;        // 1: Seamless Co-op's DLL is in the process already, loaded by the launcher
     char why[480];            // UTF-8, one sentence without its full stop
+    // A start with another mod. (All nothing: none.)
+    uint32_t loader;            // Loader: what the mod's files and DLLs are loaded with
+    volatile uint32_t process;  // the DLL's: its process (kMe3; the launcher has not made it)
+    char save[16];              // the ending of the mod's own save file ("cnv"); empty: it has none
+    wchar_t mod[64];            // its name
+    wchar_t folders[16384];     // those whose files stand in for the game's, each with its 0, and one more: a later one over an earlier one
 };
 
 inline void shared_name(unsigned long process_id, wchar_t* out, size_t size) {
     _snwprintf_s(out, size, _TRUNCATE, PRODUCT_LAUNCH_BLOCK_W, process_id);
 }
 
-// The DLL's own (dllmain.cpp): what `seamless` said.
+// The DLL's own (dllmain.cpp): what `seamless` said, and the whole block (null: this DLL does nothing here).
 bool seamless();
+const Shared* block();
 
 }  // namespace launch

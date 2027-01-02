@@ -22,6 +22,7 @@
 #define PRODUCT_FOLDER "FPSUnlock"  // its folder, with the DLL, the INI and the log
 #define PRODUCT_FOLDER_W L"FPSUnlock"
 #define PRODUCT_DLL "er_fps_unlock.dll"
+#define PRODUCT_DLL_W L"er_fps_unlock.dll"
 #define PRODUCT_DLL_PATH "FPSUnlock\\er_fps_unlock.dll"
 #define PRODUCT_DLL_PATH_W L"FPSUnlock\\er_fps_unlock.dll"
 #define PRODUCT_INI_W L"ER-FPS-Unlock.ini"
@@ -31,6 +32,7 @@
 #define PRODUCT_SECOND_LOG_W L"ER-FPS-Unlock-second.log"
 #define PRODUCT_DUMP_W L"ER-FPS-Unlock-crash.dmp"
 
+#define PRODUCT_TAKES_MODS 0  // the launcher starts other mods together with it (modstart.h)
 #define PRODUCT_START_MUTEX_W L"Global\\ERFPSUnlockStart"
 #define PRODUCT_LAUNCH_BLOCK_W L"Local\\ERFPSUnlock-%lu"
 #define PRODUCT_REFUSED "refused-by-er-fps-unlock"  // the server name the game's login gets (core/cutoff.cpp)

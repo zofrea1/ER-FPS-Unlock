@@ -26,7 +26,9 @@ struct Status {
 };
 
 // Starts dearxan (DllMain). `done` runs once, on whatever thread dearxan calls back on, with the outcome.
-void neuter(void (*done)(const Status& status));
+// `at_entry`: this thread is the game's own and stands at its entry point, after Arxan's stub and before the game's code: another program's
+// dearxan (me3's) has called here and waits. Then `done` has run when this returns.
+void neuter(void (*done)(const Status& status), bool at_entry = false);
 // True once the callback reported success with Arxan found.
 bool neutered();
 // One line for the log.
