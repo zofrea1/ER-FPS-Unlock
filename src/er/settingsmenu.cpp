@@ -484,6 +484,42 @@ bool hook_start_menu() {
     return false;
 }
 
+// ---------------------------------------------------------------- the title screen
+// CS::TitleTopDialog: the title screen. "PRESS ANY BUTTON" is its own; the menu after it (Continue, Load Game ..) is a window
+// over it, a plain CS::CommandSelectDialog: the first of the windows the title shows (+0x50; how many, +0x98). That one has the
+// controls under the pause menu's conditions: while Load Game, System or a question is up it has a job of its own, and a game
+// that starts is one too. As in the Dark Souls editions the line stands there and Y opens the page (the user, 2027-01-01).
+// Not at "PRESS ANY BUTTON", where Y is one of the buttons; the key opens the page there as everywhere.
+constexpr size_t kWindowShows = 0x50, kWindowShown = 0x98;
+StartMenuFrameFn g_title_frame = nullptr;
+std::atomic<ULONGLONG> g_title_menu_ran{0};  // the last time the title's menu had the controls (a tick count)
+
+// The game's thread, once a frame while the title screen is there. Both windows are only read.
+void hk_title_frame(uint8_t* window, float seconds, const uint8_t* input) {
+    uint64_t shown = 0, job = 1, job2 = 1;
+    uint8_t* menu = nullptr;
+    uint32_t result = 2;
+    std::memcpy(&shown, window + kWindowShown, 8);
+    std::memcpy(&menu, window + kWindowShows, 8);
+    if (*input && shown == 1 && menu && *reinterpret_cast<const uintptr_t*>(menu) == core::va(addr::kCommandListVtable)) {
+        std::memcpy(&job, menu + kWindowJob, 8);
+        std::memcpy(&job2, menu + kWindowJob2, 8);
+        std::memcpy(&result, menu + kWindowResult, 4);
+        if (!job && !job2 && result <= 1 && !menu[kWindowClosing] && !(*reinterpret_cast<const CoveredFn* const*>(menu))[kCoveredSlot](menu)) {
+            g_title_menu_ran.store(GetTickCount64(), std::memory_order_release);
+        }
+    }
+    g_title_frame(window, seconds, input);
+}
+
+bool hook_title() {
+    if (g_title_frame) return true;
+    g_title_frame = reinterpret_cast<StartMenuFrameFn>(core::va(addr::kTitleFrame));
+    if (core::swap_pointer(addr::kTitleVtable + kFrameSlot * 8, addr::kTitleFrame, reinterpret_cast<const void*>(&hk_title_frame))) return true;
+    g_title_frame = nullptr;
+    return false;
+}
+
 // Whether the controller was used last, for the line's words. Asked only while the pause menu is there: it was opened
 // by the controller when one of its buttons was down within the last second, and from then on each press says.
 bool g_pad_last = false;
@@ -690,15 +726,19 @@ void frame(int width, int height) {
     const bool start_menu = ran && (now < ran || now - ran < 80);
     const int controls = start_menu ? g_start_menu.load(std::memory_order_relaxed) : kNotOurs;
     follow_device(in, start_menu, now);
-    in.pad_opens = controls == kCommands;
+    const ULONGLONG at_title = g_title_menu_ran.load(std::memory_order_acquire);
+    const bool title_menu = at_title && (now < at_title || now - at_title < 80);
+    in.pad_opens = controls == kCommands || title_menu;
     settingspage_frame(in);
     if (settingspage_is_open()) {
         const SettingsPageImage* img = settingspage_panel(width, height);
         if (img) overlay_draw(0, img, (width - img->w) / 2, (height - img->h) / 2);
-    } else if (g_pad_last ? controls == kCommands : controls != kNotOurs) {
-        const std::wstring line = hint_line(g_pad_last);
+    } else if (title_menu || (g_pad_last ? controls == kCommands : controls != kNotOurs)) {
+        // (the title's line names both, as in the DS1 editions: nobody has pressed much yet)
+        const std::wstring line = title_menu ? std::wstring(settingspage_hint_line()) : hint_line(g_pad_last);
         const SettingsPageImage* img = line.empty() ? nullptr : settingspage_hint(width, height, line.c_str());
-        if (img) overlay_draw(1, img, (width - img->w) / 2, height - img->h - height / 54);
+        // (on the title at the very edge: a little higher stands the game's copyright line)
+        if (img) overlay_draw(1, img, (width - img->w) / 2, height - img->h - (title_menu ? 0 : height / 54));
     }
 }
 
@@ -787,12 +827,14 @@ void settingsmenu_install(const wchar_t* dll_path, const Settings& settings) {
     }
     if (!overlay_install(frame)) return;
     const bool start_menu = hook_start_menu();
+    const bool title = hook_title();
     char k[16] = "none";
     const int key_vk = settings.settings_menu_key;
     if (key_vk >= VK_F1 && key_vk <= VK_F24) std::snprintf(k, sizeof(k), "F%d", key_vk - VK_F1 + 1);
-    LOG_INFO("Settings page: open with %s%s%s", k,
+    LOG_INFO("Settings page: open with %s%s%s%s", k,
              start_menu ? (pad ? ", or Y on a controller in the pause menu" : "")
                         : " (the pause menu was not found: Y on a controller does not open it, and no line there says how)",
+             title ? (pad ? ", or on the title menu" : "") : " (the title menu was not found: no line there, and no Y)",
              pad ? "" : " (the controller's import was not found: no controller in the page)");
 }
 

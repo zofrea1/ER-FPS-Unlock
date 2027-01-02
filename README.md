@@ -108,7 +108,7 @@ It was made for Seamless Co-op as it was in December 2026, and has not been play
 
 ## Settings
 
-Press **F1**, or **Y** on a controller in the pause menu. The page writes what you change into `FPSUnlock\ER-FPS-Unlock.ini`.
+Press **F1**, or **Y** on a controller in the pause menu and on the title menu. The page writes what you change into `FPSUnlock\ER-FPS-Unlock.ini`.
 
 | Key | Default | What it does |
 | --- | --- | --- |

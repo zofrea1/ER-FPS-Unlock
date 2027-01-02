@@ -28,6 +28,9 @@ kMouseVtable | 0x30CFB00 | 0 | vt: .?AV?$MouseDevice@VDLMultiThreadingPolicy@DLK
 kMouseRead | 0x1F71280 | 0 | vt: .?AV?$MouseDevice@VDLMultiThreadingPolicy@DLKR@@@DLUID@@ #37 | MouseDevice[37]
 kPauseMenuVtable | 0x2B02710 | 0 | vt: .?AVMainTopDialog@CS@@ | CS::MainTopDialog's vtable, the pause menu; slot 2 is its frame (window*, float seconds, u8* has the input)
 kPauseMenuFrame | 0x911370 | 0 | vt: .?AVMainTopDialog@CS@@ #2 | CS::MainTopDialog[2]
+kTitleVtable | 0x2B2B5D8 | 0 | vt: .?AVTitleTopDialog@CS@@ | CS::TitleTopDialog's vtable, the title screen; slot 2 is its frame, as the pause menu's
+kTitleFrame | 0x9AC260 | 0 | vt: .?AVTitleTopDialog@CS@@ #2 | CS::TitleTopDialog[2]
+kCommandListVtable | 0x2AA7110 | 0 | vt: .?AVCommandSelectDialog@CS@@ | CS::CommandSelectDialog's vtable: a plain list of commands, the title's menu among them
 kListCursor | 0x738290 | 10 | sig: 48 89 5C 24 08 57 48 83 EC 20 48 8B FA 48 8B D9 33 D2 E8 | a menu list's cursor: int* (list*, int* out) (DS3 0xA3F980)
 kListCell | 0x73B210 | 10 | sig: 83 B9 DC 00 00 00 01 4C 8B CA 75 0E 44 89 | its place: int* (list*, int out[2], int cursor); the pause menu's [1]: 0 commands, 1 pouch, 2 gestures (DS3 0xA42BC0)
 kWindowInFront | 0x2671EB0 | 9 | sig: 40 53 48 83 EC 20 48 8B D9 FF 15 ?? ?? ?? ?? 48 39 43 08 | bool (window object*): is this window in front (GetForegroundWindow); asked at ten places
