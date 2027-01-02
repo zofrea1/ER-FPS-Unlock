@@ -206,7 +206,9 @@ std::string load_into(HANDLE process, const std::wstring& dll, const std::string
     const DWORD which = WaitForMultipleObjects(2, both, FALSE, wait_ms);
     GetExitCodeThread(thread, module);
     CloseHandle(thread);
-    const std::string end = ended(process, whose, 50);  // (a process that ends is seen a moment after its threads)
+    // A process that ends is seen a moment after its threads, on a busy PC later than after 50 ms. What the thread ended with tells: a DLL's
+    // address is a multiple of 64 KB, anything else is no answer of LoadLibrary's.
+    const std::string end = ended(process, whose, !*module || (*module & 0xFFFF) ? 2000 : 50);
     if (!end.empty()) return end;
     if (which == WAIT_TIMEOUT) return whose + "'s DLL gave no answer in two minutes";
     if (which != WAIT_OBJECT_0) return "Windows could not wait for " + whose + "'s DLL (error " + std::to_string(GetLastError()) + ")";
