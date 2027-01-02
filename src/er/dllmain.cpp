@@ -6,8 +6,8 @@
 //
 // Unlike the other editions' DLL, the game never loads this one by itself (no proxy): the launcher (launcher.cpp) puts it
 // into the eldenring.exe it has started and holds before the first instruction, and waits for this DllMain's word in the
-// block of memory the two share (launch.h). Without that block this DLL is in a process that is not the launcher's, and
-// does nothing.
+// block of memory the two share (launch.h). Without that block this DLL is in a process that is not the launcher's: another mod loader has loaded
+// it, and the start is handed over to the launcher (handover.h).
 //
 //   DllMain: is this Easy Anti-Cheat's process (core/eac.h)? Then nothing is done and the start ends. Is it the
 //     launcher's? Then the co-op's attach (extension.cpp): the INI; the FromSoftware server cut-off's layer 1 and the save
@@ -26,6 +26,7 @@
 #include "fpsu_buildcfg.h"
 #include "framerate.h"
 #include "gamelang.h"
+#include "handover.h"
 #include "diag.h"
 #include "launch.h"
 #include "log.h"
@@ -57,15 +58,21 @@ namespace {
 HMODULE g_self = nullptr;
 launch::Shared* g_block = nullptr;
 
-// Whether this process is the game, by its file's name, however long its path is.
-bool process_is_game() {
+// A module's file, however long its path is.
+std::wstring file_of(HMODULE module) {
     std::wstring path(MAX_PATH, L'\0');
     DWORD n = 0;
-    while ((n = GetModuleFileNameW(nullptr, &path[0], static_cast<DWORD>(path.size()))) == path.size() &&
+    while ((n = GetModuleFileNameW(module, &path[0], static_cast<DWORD>(path.size()))) == path.size() &&
            path.size() < 0x10000) {
         path.resize(path.size() * 2);
     }
     path.resize(n);
+    return path;
+}
+
+// Whether this process is the game, by its file's name.
+bool process_is_game() {
+    const std::wstring path = file_of(nullptr);
     const size_t slash = path.find_last_of(L'\\');
     return _wcsicmp(path.c_str() + (slash == std::wstring::npos ? 0 : slash + 1), L"eldenring.exe") == 0;
 }
@@ -76,8 +83,13 @@ launch::Shared* open_block(unsigned long process_id) {
     const HANDLE map = OpenFileMappingW(FILE_MAP_WRITE | FILE_MAP_READ, FALSE, name);
     if (!map) return nullptr;
     auto* block = static_cast<launch::Shared*>(MapViewOfFile(map, FILE_MAP_WRITE | FILE_MAP_READ, 0, 0, sizeof(launch::Shared)));
-    CloseHandle(map);
-    if (block && (block->magic != launch::kMagic || block->version != launch::kVersion)) return nullptr;
+    if (!block || block->magic != launch::kMagic || block->version != launch::kVersion) {
+        if (block) UnmapViewOfFile(block);
+        CloseHandle(map);
+        return nullptr;
+    }
+    // The handle stays open for the process's life: the block's name ends with the last one, the launcher's ends soon, and a copy of this DLL that
+    // is loaded later has to find the block as well.
     return block;
 }
 
@@ -88,12 +100,26 @@ launch::Shared* launcher_block() {
     wchar_t number[16];
     const DWORD n = GetEnvironmentVariableW(launch::kLauncherVariable, number, 16);
     launch::Shared* block = n && n < 16 ? open_block(wcstoul(number, nullptr, 10)) : nullptr;
+    if (!block || block->loader != launch::kMe3) return nullptr;
     // (A process that the game starts has the variable too, and is not the one.)
-    if (!block || block->loader != launch::kMe3 || InterlockedCompareExchange(reinterpret_cast<volatile LONG*>(&block->process),
-                                                                             static_cast<LONG>(GetCurrentProcessId()), 0) != 0) {
-        return nullptr;
+    const LONG self = static_cast<LONG>(GetCurrentProcessId());
+    const LONG was = InterlockedCompareExchange(reinterpret_cast<volatile LONG*>(&block->process), self, 0);
+    return was == 0 || was == self ? block : nullptr;
+}
+
+// Whether two paths are the same file, however each is written (a mod loader may put \\?\ in front, or take another way there).
+bool same_file(const std::wstring& a, const std::wstring& b) {
+    if (_wcsicmp(a.c_str(), b.c_str()) == 0) return true;
+    BY_HANDLE_FILE_INFORMATION of[2] = {};
+    const std::wstring* const paths[2] = {&a, &b};
+    for (int i = 0; i < 2; ++i) {
+        const HANDLE f = CreateFileW(paths[i]->c_str(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+        if (f == INVALID_HANDLE_VALUE) return false;
+        const BOOL ok = GetFileInformationByHandle(f, &of[i]);
+        CloseHandle(f);
+        if (!ok) return false;
     }
-    return block;
+    return of[0].dwVolumeSerialNumber == of[1].dwVolumeSerialNumber && of[0].nFileIndexHigh == of[1].nFileIndexHigh && of[0].nFileIndexLow == of[1].nFileIndexLow;
 }
 
 void answer(launch::Shared* block, launch::State state, const char* why) {
@@ -175,15 +201,20 @@ void early() {
     for (;;) Sleep(1000);
 }
 
-// Loaded into the game by something else than our launcher (a mod loader's list of DLLs): it would only look as if it worked.
+// Loaded into the game by something else than our launcher (a mod loader's list of DLLs): that way the game cannot be kept away from FromSoftware's
+// servers in time. Our launcher starts it once more, with the same mod; or a box says what to do.
 [[noreturn]] void end_other_start() {
-    MessageBoxW(nullptr, L"" PRODUCT_NAME_W L" was loaded by another program (a mod loader, as a rule). That way it cannot keep the game away from "
-                L"FromSoftware's servers in time, so this start ends here.\n\nStart " PRODUCT_EXE_W L" instead"
 #if PRODUCT_TAKES_MODS
-                L": it starts other mods together with it (the line Mod in " PRODUCT_INI_W L", or drag the mod's folder onto it)"
+    std::wstring text;
+    const bool handed = handover::hand_over(file_of(g_self), file_of(nullptr), &text);
+#else
+    const bool handed = false;
+    const std::wstring text = L"" PRODUCT_NAME_W L" was loaded by another program (a mod loader, as a rule). That way it cannot keep the game away from "
+                              L"FromSoftware's servers in time, so this start ends here.\n\nStart " PRODUCT_EXE_W L" instead, and take " PRODUCT_DLL_W
+                              L" out of the other program's list.";
 #endif
-                L", and take " PRODUCT_DLL_W L" out of the other program's list.", PRODUCT_NAME_W, MB_OK | MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST);
-    TerminateProcess(GetCurrentProcess(), 1);
+    if (!handed) MessageBoxW(nullptr, text.c_str(), PRODUCT_NAME_W, MB_OK | MB_ICONERROR | MB_SETFOREGROUND | MB_TOPMOST);
+    TerminateProcess(GetCurrentProcess(), handed ? 0 : 1);
     for (;;) Sleep(1000);
 }
 
@@ -233,8 +264,9 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID) {
     DisableThreadLibraryCalls(instance);
     if (!process_is_game()) return FALSE;
     launch::Shared* block = launcher_block();
+    if (block && !same_file(block->dll, file_of(instance))) return TRUE;  // a copy: the launcher's own is the one
     std::string why;
-    if (core::eac::protected_start(&why)) {
+    if (core::eac::protected_start(&why, block ? block->launcher : 0)) {
         if (!block) end_protected_start(why);
         answer(block, launch::kRefused, why.c_str());  // the launcher ends the process and says it
         return TRUE;

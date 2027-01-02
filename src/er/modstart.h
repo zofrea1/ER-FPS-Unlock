@@ -14,6 +14,8 @@
 // Taken out of a profile: the DLL of another co-op mod (two cannot be in one game), one that renames the save file, and the profile's own
 // name of the save file. Its ending goes in front of ours instead (ER0000.cnv: ER0000.cnvptc), so that an overhaul's characters and those of
 // the plain game never come into each other's file.
+//
+// A start that another mod loader has begun with our DLL in its list (handover.h) comes here too: what its command line names is the same mod.
 
 #include <string>
 #include <vector>
@@ -34,11 +36,35 @@ struct Plan {
     std::vector<std::wstring> without;  // ... and those left out
 };
 
+// What is to be started.
+struct Asked {
+    std::wstring mod;                    // a file or a folder; "": only what follows
+    std::wstring loader;                 // the me3.exe or modengine2.dll that the player's own start used; "": the mod's, else the installed one
+    std::vector<std::wstring> packages;  // what me3's command line adds to the profile: folders of files ...
+    std::vector<std::wstring> natives;   // ... and DLLs
+    std::string savefile;                // ... and the save file's name
+
+    bool nothing() const { return mod.empty() && packages.empty() && natives.empty(); }
+};
+
 // What stands at `asked`. False: nothing that can be started, `why` (no full stop) and `fix` say it.
-bool find(const std::wstring& asked, const std::wstring& our_dll, Plan* out, std::string* why, std::string* fix);
+bool find(const Asked& asked, const std::wstring& our_dll, Plan* out, std::string* why, std::string* fix);
+inline bool find(const std::wstring& mod, const std::wstring& our_dll, Plan* out, std::string* why, std::string* fix) {
+    Asked asked;
+    asked.mod = mod;
+    return find(asked, our_dll, out, why, fix);
+}
+
+// me3's command line, as it read it: `args` without the program itself, `folder` the one it ran in, `profiles` where it keeps profiles that are
+// called by their name alone. Our own DLL is no mod: a line with nothing else is nothing().
+Asked from_me3_line(const std::vector<std::wstring>& args, const std::wstring& folder, const std::wstring& profiles);
+std::wstring me3_profiles();  // %LOCALAPPDATA%\garyttierney\me3\config\profiles
+
+// Whether a mod's own start file lies in this folder (our launcher, unpacked into the mod's folder as other co-op mods are, starts that mod).
+bool is_mod_folder(const std::wstring& folder);
 
 // The parts, for the tests. `folder`: where the file's relative paths begin.
-bool from_me3(const std::string& text, const std::wstring& folder, const std::wstring& our_dll, Plan* out, std::string* why);
+bool from_me3(const std::string& text, const std::wstring& folder, const std::wstring& our_dll, Plan* out, std::string* why, const Asked* more = nullptr);
 bool from_engine2(const std::string& text, const std::wstring& folder, Plan* out, std::string* why);
 // "ER0000.cnv": "cnv". Letters and digits alone, eight at the most; the game's own and nothing: "".
 std::string save_ending(const std::string& file);

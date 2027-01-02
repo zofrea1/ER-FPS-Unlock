@@ -3,6 +3,7 @@
 #include "modstart.h"
 
 #include "launch.h"
+#include "product.h"
 #include "toml.h"
 
 #define WIN32_LEAN_AND_MEAN
@@ -92,10 +93,12 @@ List files(const std::wstring& folder, const wchar_t* pattern) {
     return out;
 }
 
+// Our own DLL, or a copy of it: the launcher loads the one beside it, and that one alone does anything (launch.h).
+bool is_ours(const std::wstring& dll) { return _wcsicmp(last(dll).c_str(), PRODUCT_DLL_W) == 0; }
+
 // Another co-op mod, or one that gives the game's save file another name (ours has one of its own already).
 bool left_out(const std::wstring& dll) {
-    static constexpr const wchar_t* kThese[] = {L"ersc.dll", L"elden_ring_seamless_coop.dll", L"eldenring_alt_saves.dll", L"er_prepare_to_coop.dll",
-                                                L"er_fps_unlock.dll"};
+    static constexpr const wchar_t* kThese[] = {L"ersc.dll", L"elden_ring_seamless_coop.dll", L"eldenring_alt_saves.dll", L"er_fps_unlock.dll"};
     const std::wstring n = lower(last(dll));
     return std::any_of(std::begin(kThese), std::end(kThese), [&](const wchar_t* t) { return n == t; });
 }
@@ -146,7 +149,23 @@ std::wstring engine2_for(std::wstring folder) {
     return {};
 }
 
-bool start_file(const std::wstring& file, const std::wstring& our_dll, Plan* out, std::string* why, std::string* fix) {
+// A profile with nothing in it yet.
+toml::Value empty_profile() {
+    toml::Value root = toml::Value::group(), game = toml::Value::group();
+    game.set("game", toml::Value::of("eldenring"));
+    root.set("profileVersion", toml::Value::of("v1"));
+    root.set("supports", toml::Value::tables());
+    root.find("supports")->list.push_back(game);
+    return root;
+}
+
+bool start_file(const std::wstring& file, const Asked& asked, const std::wstring& our_dll, Plan* out, std::string* why, std::string* fix) {
+    // Elden Ring Reforged in its own online mode: another multiplayer, by its makers' servers. Its launcher writes this profile for it.
+    if (_wcsicmp(last(file).c_str(), L"err.me3") == 0 && is_file(above(above(file)) + L"\\launcher\\ReforgedLauncher.exe")) {
+        *why = "this is Elden Ring Reforged in its own online mode, which cannot be used together with this mod";
+        *fix = "Start Reforged with its file \"2 - Launch ELDEN RING Reforged - Offline or Seamless\" instead";
+        return false;
+    }
     std::string text;
     if (!read(file, &text)) {
         *why = "the mod's file " + utf8(file) + " could not be read";
@@ -163,17 +182,17 @@ bool start_file(const std::wstring& file, const std::wstring& our_dll, Plan* out
             *why = "the mod's file " + utf8(file) + " could not be read: " + error;
             return false;
         }
-        out->loader = engine2_for(above(file));
+        out->loader = is_file(asked.loader) ? asked.loader : engine2_for(above(file));
         if (!out->loader.empty()) return true;
         *why = "Mod Engine 2 was not found beside " + utf8(file);
         *fix = "Keep the modengine2 folder of the mod beside its settings file";
         return false;
     }
-    if (!from_me3(text, above(file), our_dll, out, &error)) {
+    if (!from_me3(text, above(file), our_dll, out, &error, &asked)) {
         *why = "the mod's file " + utf8(file) + " could not be read: " + error;
         return false;
     }
-    out->loader = me3_for(above(file));
+    out->loader = is_file(asked.loader) ? asked.loader : me3_for(above(file));
     if (!out->loader.empty()) return true;
     *why = "the mod needs the mod loader me3, and it was not found, neither with the mod nor installed";
     *fix = "Install me3, or keep the me3 that came with the mod beside its files";
@@ -193,7 +212,7 @@ std::string save_ending(const std::string& file) {
     return out.size() > 8 || out == "sl2" ? std::string{} : out;
 }
 
-bool from_me3(const std::string& text, const std::wstring& folder, const std::wstring& our_dll, Plan* out, std::string* why) {
+bool from_me3(const std::string& text, const std::wstring& folder, const std::wstring& our_dll, Plan* out, std::string* why, const Asked* more) {
     toml::Value root = toml::Reader().read(text, why);
     if (!why->empty()) return false;
     // (each of the two lists has two names)
@@ -207,6 +226,19 @@ bool from_me3(const std::string& text, const std::wstring& folder, const std::ws
     if (packages.kind != toml::Value::kList || natives.kind != toml::Value::kList) {
         *why = "its packages or natives are no list";
         return false;
+    }
+    if (more) {  // (what the command line names comes before the profile's own, as in me3)
+        const auto before = [](toml::Value* to, const List& paths) {
+            std::vector<toml::Value> all;
+            for (const std::wstring& p : paths) {
+                all.push_back(toml::Value::group());
+                all.back().set("path", toml::Value::of(utf8(p)));
+            }
+            to->list.insert(to->list.begin(), all.begin(), all.end());
+        };
+        before(&packages, more->packages);
+        before(&natives, more->natives);
+        if (!more->savefile.empty()) root.set("savefile", toml::Value::of(more->savefile));
     }
     for (toml::Value& p : packages.list) {
         const std::string path = p.text_of("path").empty() ? p.text_of("source") : p.text_of("path");
@@ -224,8 +256,9 @@ bool from_me3(const std::string& text, const std::wstring& folder, const std::ws
     loaded.list.push_back(ours);
     for (toml::Value& n : natives.list) {
         const std::wstring at = placed(n.text_of("path"), folder);
+        if (is_ours(at)) continue;
         if (left_out(at)) {
-            if (_wcsicmp(last(at).c_str(), last(our_dll).c_str()) != 0) out->without.push_back(at);
+            out->without.push_back(at);
             continue;
         }
         n.set("path", toml::Value::of(utf8(at)));
@@ -252,7 +285,10 @@ bool from_engine2(const std::string& text, const std::wstring& folder, Plan* out
     if (!why->empty()) return false;
     const toml::Value *engine = root.find("modengine"), *extension = root.find("extension");
     if (const toml::Value* dlls = engine ? engine->find("external_dlls") : nullptr) {
-        for (const toml::Value& d : dlls->list) if (!d.text.empty()) out->dlls.push_back(placed(d.text, folder));
+        for (const toml::Value& d : dlls->list) {
+            // (Ours in its list: Mod Engine 2 asks for it once the launcher has loaded it, and Windows gives it the same one; a copy does nothing.)
+            if (!d.text.empty() && !is_ours(wide(d.text))) out->dlls.push_back(placed(d.text, folder));
+        }
     }
     const toml::Value* loader = extension ? extension->find("mod_loader") : nullptr;
     if (loader && loader->is("enabled", false)) {
@@ -266,7 +302,7 @@ bool from_engine2(const std::string& text, const std::wstring& folder, Plan* out
     }
     for (const std::wstring& d : out->dlls) {
         if (left_out(d)) {
-            *why = utf8(last(d)) + " is in its external_dlls, which cannot be loaded together with this mod: take it out of the list";
+            *why = utf8(last(d)) + " is in its external_dlls, and cannot be loaded together with this mod: take it out of that list";
             return false;
         }
     }
@@ -274,10 +310,46 @@ bool from_engine2(const std::string& text, const std::wstring& folder, Plan* out
 }
 
 namespace {
-bool find_it(const std::wstring& asked, const std::wstring& our_dll, Plan* out, std::string* why, std::string* fix) {
-    std::wstring at = full(asked);
+// Mod Engine 2's settings file in a mod's folder. Some mods give theirs a longer name (config_eldenring...toml): taken when it is the only one.
+std::wstring engine2_settings(const std::wstring& folder) {
+    if (is_file(folder + L"\\config_eldenring.toml")) return folder + L"\\config_eldenring.toml";
+    const List found = files(folder, L"config_eldenring*.toml");
+    return found.size() == 1 ? found[0] : std::wstring();
+}
+
+// The same mod through me3: what Mod Engine 2's settings name, as a profile.
+bool as_me3(const std::wstring& our_dll, Plan* plan) {
+    toml::Value root = empty_profile();
+    Asked all;
+    all.packages = plan->folders;
+    all.natives = plan->dlls;
+    Plan other;
+    std::string why;
+    if (!from_me3(toml::write(root), L"", our_dll, &other, &why, &all)) return false;
+    for (const std::wstring& f : plan->folders) {
+        if (!*modmark::of_folder(f)) continue;
+        other.loader = me3_for(f);
+        break;
+    }
+    if (other.loader.empty()) return false;
+    other.from = plan->from;
+    *plan = other;
+    return true;
+}
+
+bool find_it(const Asked& asked, const std::wstring& our_dll, Plan* out, std::string* why, std::string* fix) {
+    if (asked.mod.empty()) {  // me3 without a profile: what its command line names is all
+        if (!from_me3(toml::write(empty_profile()), L"", our_dll, out, why, &asked)) return false;
+        out->name = last(asked.packages.empty() ? asked.natives.front() : asked.packages.back());
+        out->loader = is_file(asked.loader) ? asked.loader : installed_me3();
+        if (!out->loader.empty()) return true;
+        *why = "the mod loader me3 was not found";
+        *fix = "Install me3 and start this again";
+        return false;
+    }
+    std::wstring at = full(asked.mod);
     if (is_file(at)) {
-        if (ends(at, L".me3") || ends(at, L".toml")) return start_file(at, our_dll, out, why, fix);
+        if (ends(at, L".me3") || ends(at, L".toml")) return start_file(at, asked, our_dll, out, why, fix);
         at = above(at);  // (a mod's own start file: its folder)
     }
     if (!is_folder(at)) {
@@ -289,7 +361,7 @@ bool find_it(const std::wstring& asked, const std::wstring& our_dll, Plan* out, 
     if (is_file(at + L"\\internals\\launcher\\ReforgedLauncher.exe")) {
         for (const wchar_t* place : {L"\\internals\\modengine\\err_offline.me3", L"\\internals\\launcher\\err_offline.me3", L"\\internals\\err_offline.me3", L"\\err_offline.me3"}) {
             if (!is_file(at + place)) continue;
-            return start_file(at + place, our_dll, out, why, fix);
+            return start_file(at + place, asked, our_dll, out, why, fix);
         }
         *why = "Elden Ring Reforged has not been prepared yet";
         *fix = "Start it once with its own file \"2 - Launch ELDEN RING Reforged - Offline or Seamless\", close the game on its title screen, and start "
@@ -309,16 +381,14 @@ bool find_it(const std::wstring& asked, const std::wstring& our_dll, Plan* out, 
             return false;
         }
         if (found.size() == 1) {
-            return start_file(found[0], our_dll, out, why, fix);
+            return start_file(found[0], asked, our_dll, out, why, fix);
         }
     }
-    if (is_file(at + L"\\config_eldenring.toml")) return start_file(at + L"\\config_eldenring.toml", our_dll, out, why, fix);
+    const std::wstring engine2 = engine2_settings(at);
+    if (!engine2.empty()) return start_file(engine2, asked, our_dll, out, why, fix);
     if (looks_like_files(at)) {
-        toml::Value root = toml::Value::group(), package = toml::Value::group(), game = toml::Value::group();
+        toml::Value root = empty_profile(), package = toml::Value::group();
         package.set("path", toml::Value::of(utf8(at)));
-        game.set("game", toml::Value::of("eldenring"));
-        root.set("supports", toml::Value::tables());
-        root.find("supports")->list.push_back(game);
         root.set("packages", toml::Value::tables());
         root.find("packages")->list.push_back(package);
         if (!from_me3(toml::write(root), at, our_dll, out, why)) return false;
@@ -335,20 +405,79 @@ bool find_it(const std::wstring& asked, const std::wstring& our_dll, Plan* out, 
 }
 }  // namespace
 
-bool find(const std::wstring& asked, const std::wstring& our_dll, Plan* out, std::string* why, std::string* fix) {
+bool find(const Asked& asked, const std::wstring& our_dll, Plan* out, std::string* why, std::string* fix) {
     if (!find_it(asked, our_dll, out, why, fix)) return false;
     // A big mod that is loaded in another way than its own launcher's has no save file named: its characters stay out of the plain game's all the same.
     const std::string mark = modmark::of_folders(out->folders);
     if (out->save.empty()) out->save = mark;
     if (!mark.empty()) out->name = mark == "cnv" ? L"The Convergence" : L"Elden Ring Reforged";
     // Measured: The Convergence in Mod Engine 2 comes to the title, and there the game cannot save ("Save data is corrupted"). me3 gives the game
-    // more memory, which these two need; both bring it.
+    // more memory, which these two need; both bring it. So what Mod Engine 2's settings name is started through that.
     if (!mark.empty() && out->kind == Kind::kModEngine2) {
-        *why = utf8(out->name) + " does not work in Mod Engine 2: the game cannot save there";
-        *fix = "Name the folder of " + utf8(out->name) + " itself: it brings the mod loader me3, which is used then";
-        return false;
+        const std::wstring name = out->name;
+        if (!as_me3(our_dll, out)) {
+            *why = utf8(name) + " does not work in Mod Engine 2, where the game cannot save, and the mod loader me3 was not found";
+            *fix = "Name the folder of " + utf8(name) + " itself: it brings me3, which is used then";
+            return false;
+        }
+        out->name = name;
+        out->save = mark;
     }
     return true;
+}
+
+std::wstring me3_profiles() {
+    wchar_t local[MAX_PATH];
+    const DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", local, MAX_PATH);
+    return n && n < MAX_PATH ? std::wstring(local) + L"\\garyttierney\\me3\\config\\profiles" : std::wstring();
+}
+
+Asked from_me3_line(const std::vector<std::wstring>& args, const std::wstring& folder, const std::wstring& profiles) {
+    Asked out;
+    std::wstring profile, dir = profiles;
+    const auto at = [&](std::wstring p) {
+        std::replace(p.begin(), p.end(), L'/', L'\\');
+        return full(absolute(p) ? p : folder + L"\\" + p);
+    };
+    for (size_t i = 0; i < args.size() && args[i] != L"--"; ++i) {
+        // -p X, -pX, -p=X, --profile X, --profile=X
+        const auto is = [&](const wchar_t* brief, const wchar_t* name, std::wstring* value) {
+            const std::wstring& a = args[i];
+            const std::wstring whole = name;
+            if (a == whole || (brief && a == brief)) {
+                if (i + 1 >= args.size()) return false;
+                *value = args[++i];
+                return true;
+            }
+            if (!a.compare(0, whole.size() + 1, whole + L"=")) {
+                *value = a.substr(whole.size() + 1);
+                return true;
+            }
+            if (!brief || a.compare(0, 2, brief) != 0) return false;
+            *value = a.substr(a[2] == L'=' ? 3 : 2);
+            return true;
+        };
+        std::wstring v;
+        if (is(L"-p", L"--profile", &v)) profile = v;
+        else if (is(nullptr, L"--profile-dir", &v)) dir = at(v);
+        else if (is(nullptr, L"--package", &v)) out.packages.push_back(at(v));
+        else if (is(L"-n", L"--native", &v)) out.natives.push_back(at(v));
+        else if (is(nullptr, L"--savefile", &v)) out.savefile = utf8(v);
+    }
+    out.natives.erase(std::remove_if(out.natives.begin(), out.natives.end(), &is_ours), out.natives.end());
+    if (profile.empty()) return out;
+    out.mod = at(profile);  // (when it is nowhere: what the message names)
+    for (const std::wstring& p : {at(profile), at(profile + L".me3"), dir + L"\\" + profile, dir + L"\\" + profile + L".me3"}) {
+        if (!is_file(p)) continue;
+        out.mod = p;
+        break;
+    }
+    return out;
+}
+
+bool is_mod_folder(const std::wstring& folder) {
+    return is_file(folder + L"\\internals\\launcher\\ReforgedLauncher.exe") || !files(folder, L"*.me3").empty() || !files(folder + L"\\me3", L"*.me3").empty() ||
+           !engine2_settings(folder).empty();
 }
 
 }  // namespace modstart

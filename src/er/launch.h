@@ -11,7 +11,9 @@
 // own. Anything else: the launcher ends the process it made, and says why.
 //
 // The two share one small block of memory, named after the new process's id. The launcher makes it before it loads the
-// DLL. A DLL that does not find it is in a process that is not the launcher's, and does nothing at all.
+// DLL, and names in it the DLL that it loads. A DLL that does not find the block is in a process that is not the launcher's: another mod loader has it
+// in its list, and it hands that start over to the launcher (handover.h; the FPS Unlock by itself says what to do instead). Another copy of
+// the DLL in the launcher's process (one that a mod loader has in its list as well) does nothing at all.
 //
 // The FPS Unlock by itself has a second launcher (LAUNCHER_SEAMLESS, launcher.cpp) that loads Seamless Co-op's DLL into the
 // process first; `seamless` says so.
@@ -32,7 +34,7 @@
 namespace launch {
 
 constexpr uint32_t kMagic = 0x43545045;  // "EPTC"
-constexpr uint32_t kVersion = 2;
+constexpr uint32_t kVersion = 3;
 constexpr const char* kStartFunction = "prepare_to_coop_start";  // (dllmain.cpp)
 constexpr const wchar_t* kLauncherVariable = L"PTC_LAUNCHER_PROCESS";
 
@@ -48,12 +50,22 @@ enum Loader : uint32_t {
     kMe3 = 2,
 };
 
+enum Handed : uint32_t {
+    kByNobody = 0,
+    kByMe3 = 1,
+    kByModEngine2 = 2,
+    kByOther = 3,
+};
+
 struct Shared {
     uint32_t magic;
     uint32_t version;
     volatile uint32_t state;  // State
     uint32_t seamless;        // 1: Seamless Co-op's DLL is in the process already, loaded by the launcher
     char why[480];            // UTF-8, one sentence without its full stop
+    uint32_t launcher;        // the launcher's process
+    uint32_t handed;          // Handed: whose start this was before the launcher got it (handover.h)
+    wchar_t dll[1024];        // the file of ours that the launcher loads: no other copy does anything
     // A start with another mod. (All nothing: none.)
     uint32_t loader;            // Loader: what the mod's files and DLLs are loaded with
     volatile uint32_t process;  // the DLL's: its process (kMe3; the launcher has not made it)

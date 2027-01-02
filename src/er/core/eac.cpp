@@ -27,7 +27,7 @@ std::string narrow(const wchar_t* s) {
 
 // The file name of the process that started this one, while it still runs under the same id. (An id is used again after
 // its process ended: a parent younger than its child is another process.)
-bool parent_name(wchar_t* out, size_t size) {
+bool parent_name(wchar_t* out, size_t size, DWORD* id) {
     const DWORD self = GetCurrentProcessId();
     DWORD parent = 0;
     const HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
@@ -46,6 +46,7 @@ bool parent_name(wchar_t* out, size_t size) {
         break;
     }
     CloseHandle(snap);
+    *id = parent;
     if (!found) return false;
     FILETIME born{}, mine{}, ignored{};
     const HANDLE p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, parent);
@@ -60,7 +61,7 @@ bool parent_name(wchar_t* out, size_t size) {
 
 }  // namespace
 
-bool protected_start(std::string* why) {
+bool protected_start(std::string* why, unsigned long our_launcher) {
     const HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, GetCurrentProcessId());
     if (snap != INVALID_HANDLE_VALUE) {
         MODULEENTRY32W m{};
@@ -74,7 +75,8 @@ bool protected_start(std::string* why) {
         CloseHandle(snap);
     }
     wchar_t parent[MAX_PATH] = {};
-    if (parent_name(parent, MAX_PATH) && _wcsicmp(parent, kBootstrapper) == 0) {
+    DWORD id = 0;
+    if (parent_name(parent, MAX_PATH, &id) && _wcsicmp(parent, kBootstrapper) == 0 && (!our_launcher || id != our_launcher)) {
         if (why) *why = "the game was started by start_protected_game.exe, with Easy Anti-Cheat";
         return true;
     }
@@ -88,7 +90,7 @@ bool bootstrapper_runs() {
     PROCESSENTRY32W e{};
     e.dwSize = sizeof(e);
     for (BOOL ok = Process32FirstW(snap, &e); ok && !runs; ok = Process32NextW(snap, &e)) {
-        runs = _wcsicmp(e.szExeFile, kBootstrapper) == 0;
+        runs = _wcsicmp(e.szExeFile, kBootstrapper) == 0 && e.th32ProcessID != GetCurrentProcessId();
     }
     CloseHandle(snap);
     return runs;

@@ -12,10 +12,11 @@
 
 namespace core::eac {
 
-// Whether the process is protected; `why`: what says so, one sentence without its full stop.
-bool protected_start(std::string* why);
+// Whether the process is protected; `why`: what says so, one sentence without its full stop. `our_launcher`: its process, which may have been
+// given the name start_protected_game.exe by the player, so that Steam's Play button starts it.
+bool protected_start(std::string* why, unsigned long our_launcher = 0);
 
-// For the launcher and the log: whether start_protected_game.exe runs on this PC now.
+// For the launcher and the log: whether a start_protected_game.exe other than this program runs on this PC now.
 bool bootstrapper_runs();
 
 }  // namespace core::eac
